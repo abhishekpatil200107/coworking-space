@@ -1,5 +1,35 @@
 const Booking = require("../models/Booking");
 const Workspace = require("../models/Workspace");
+const AvailabilitySchedule = require("../models/AvailabilitySchedule");
+const createNotification = require("../utils/createNotification");
+const { markConverted } = require("../utils/searchAnalytics");
+
+const dayCodes = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+const dateKey = (date) => date.toISOString().slice(0, 10);
+
+const validateWorkspaceAvailability = async (workspaceId, start, end) => {
+  const schedule = await AvailabilitySchedule.findOne({ workspace: workspaceId }).lean();
+  // Workspaces created before availability was introduced remain bookable by default.
+  if (!schedule) return null;
+
+  const blocked = new Map(
+    (schedule.blockedDates || []).map((item) => [dateKey(new Date(item.date)), item.reason])
+  );
+  const weekly = new Map((schedule.weekly || []).map((item) => [item.day, item]));
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const lastDate = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+
+  while (cursor <= lastDate) {
+    const key = dateKey(cursor);
+    const day = weekly.get(dayCodes[cursor.getUTCDay()]);
+    if (blocked.has(key)) return `This workspace is unavailable on ${key}${blocked.get(key) ? ` (${blocked.get(key)})` : ""}.`;
+    if (day && day.isOpen === false) return `This workspace is closed on ${key}.`;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  return null;
+};
 
 // =====================================================
 // CREATE BOOKING
@@ -70,13 +100,18 @@ const createBooking = async (req, res) => {
     // -----------------------------------------------
     // PREVENT PAST BOOKINGS
     // -----------------------------------------------
-    const now = new Date();
+    const todayKey = new Date().toISOString().slice(0, 10);
 
-    if (start < now) {
+    if (dateKey(start) < todayKey) {
       return res.status(400).json({
         message:
           "Booking start date cannot be in the past.",
       });
+    }
+
+    const availabilityError = await validateWorkspaceAvailability(workspace._id, start, end);
+    if (availabilityError) {
+      return res.status(400).json({ message: availabilityError });
     }
 
     // -----------------------------------------------
@@ -122,6 +157,7 @@ const createBooking = async (req, res) => {
       notes: notes || "",
       status: "PENDING",
     });
+    await markConverted(req);
 
     // -----------------------------------------------
     // RETURN BOOKING
@@ -142,6 +178,14 @@ const createBooking = async (req, res) => {
           "owner",
           "name email phone"
         );
+
+    await createNotification({
+      recipient: workspace.owner,
+      type: "BOOKING_REQUEST",
+      title: "New booking request",
+      message: `A user submitted a booking request for ${workspace.name}.`,
+      link: "/owner/bookings",
+    });
 
     res.status(201).json({
       message:
@@ -281,6 +325,14 @@ const cancelMyBooking = async (req, res) => {
       "Booking cancelled by the customer.";
 
     await booking.save();
+
+    await createNotification({
+      recipient: booking.owner,
+      type: "BOOKING_CANCELLED",
+      title: "Booking cancelled",
+      message: "A customer cancelled their booking request.",
+      link: "/owner/bookings",
+    });
 
     // -----------------------------------------------
     // RETURN UPDATED BOOKING

@@ -6,7 +6,6 @@ import {
   MapPin,
   Users,
   Maximize,
-  IndianRupee,
   CheckCircle2,
   XCircle,
   Clock,
@@ -68,6 +67,8 @@ function AdminWorkspaces() {
   };
 
   useEffect(() => {
+    // This effect intentionally loads remote data on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPendingWorkspaces();
   }, []);
 
@@ -453,7 +454,7 @@ function AdminWorkspaces() {
                       {/* ACTIONS */}
                       <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row">
                         <Link
-                          to={`/spaces/${workspace._id}`}
+                          to={`/admin/workspaces/${workspace._id}`}
                           className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
                         >
                           <Eye size={17} />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import {
   ArrowLeft,
   MapPin,
@@ -17,10 +18,12 @@ import {
   Heart,
   LoaderCircle,
   X,
+  Send,
 } from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import WorkspaceReviews from "../../components/common/WorkspaceReviews";
 
 const workspaceTypeLabels = {
   HOT_DESK: "Hot Desk",
@@ -54,6 +57,48 @@ const getWorkspaceImage = (images) => {
   }
 
   return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1400&q=85";
+};
+
+/*
+=========================================================
+LOCAL DATE HELPER
+=========================================================
+Uses the user's local date instead of UTC.
+This avoids date mismatches around midnight.
+*/
+const getLocalDateString = ( ) => {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const bookingDayCodes = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+const getBookingDateKey = (dateString) => dateString;
+
+const getUnavailableBookingDate = (schedule, startDate, endDate, bookedRanges = []) => {
+  if (!schedule) return "";
+  const collision = bookedRanges.find((booking) => startDate < booking.endDate.slice(0, 10) && endDate > booking.startDate.slice(0, 10));
+  if (collision) return `These dates overlap a ${collision.status.toLowerCase()} booking (${collision.startDate.slice(0, 10)} to ${collision.endDate.slice(0, 10)}).`;
+  const blocked = new Map(
+    (schedule.blockedDates || []).map((item) => [item.date.slice(0, 10), item.reason])
+  );
+  const weekly = new Map((schedule.weekly || []).map((item) => [item.day, item]));
+  const cursor = new Date(`${startDate}T12:00:00`);
+  const lastDate = new Date(`${endDate}T12:00:00`);
+
+  while (cursor <= lastDate) {
+    const key = getBookingDateKey(cursor.toISOString().slice(0, 10));
+    const day = weekly.get(bookingDayCodes[cursor.getDay()]);
+    if (blocked.has(key)) return `This workspace is unavailable on ${key}${blocked.get(key) ? ` (${blocked.get(key)})` : ""}.`;
+    if (day && day.isOpen === false) return `This workspace is closed on ${key}.`;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return "";
 };
 
 const transformWorkspace = (workspace) => {
@@ -107,16 +152,21 @@ const transformWorkspace = (workspace) => {
 function SpaceDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { user, isAuthenticated } = useAuth();
 
   const [workspace, setWorkspace] = useState(null);
+
+  const [availabilitySchedule, setAvailabilitySchedule] = useState(null);
+  const [bookedRanges, setBookedRanges] = useState([]);
 
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
 
   const [favorite, setFavorite] = useState(false);
+  const [favoriteSaving, setFavoriteSaving] = useState(false);
 
   // =====================================================
   // BOOKING STATE
@@ -141,6 +191,21 @@ function SpaceDetails() {
   const [bookingSuccess, setBookingSuccess] =
     useState("");
 
+  const [showInquiryForm, setShowInquiryForm] =
+    useState(false);
+
+  const [inquiryMessage, setInquiryMessage] =
+    useState("");
+
+  const [inquiryLoading, setInquiryLoading] =
+    useState(false);
+
+  const [inquiryError, setInquiryError] =
+    useState("");
+
+  const [inquirySuccess, setInquirySuccess] =
+    useState("");
+
   /*
   =========================================================
   FETCH WORKSPACE
@@ -157,10 +222,9 @@ function SpaceDetails() {
           `/workspaces/${id}`
         );
 
-        const backendWorkspace =
-          response.data?.workspace;
+        const backendWorkspace = response.data?.workspace || response.data;
 
-        if (!backendWorkspace) {
+        if (!backendWorkspace || !backendWorkspace._id) {
           setError("Workspace not found");
           return;
         }
@@ -187,6 +251,64 @@ function SpaceDetails() {
       fetchWorkspace();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== "USER" || !workspace?.id) return undefined;
+    let active = true;
+    api.get("/users/favorites").then((response) => {
+      if (active) setFavorite((response.data?.favorites || []).some((item) => String(item._id) === String(workspace.id)));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isAuthenticated, user?.role, workspace?.id]);
+
+  const isWorkspaceFavorite = user?.role === "USER" && favorite;
+
+  const toggleWorkspaceFavorite = async () => {
+    if (!isAuthenticated) {
+      toast("Sign in to save favorite workspaces.");
+      navigate("/login", { state: { from: `${location.pathname}${location.search}` } });
+      return;
+    }
+    if (user?.role !== "USER") {
+      toast.error("Favorites are available for user accounts.");
+      return;
+    }
+    if (!workspace?.id || favoriteSaving) return;
+    setFavoriteSaving(true);
+    try {
+      if (favorite) {
+        await api.delete(`/users/favorites/${workspace.id}`);
+        setFavorite(false);
+        toast.success("Removed from favorites.");
+      } else {
+        await api.put(`/users/favorites/${workspace.id}`);
+        setFavorite(true);
+        toast.success("Saved to favorites.");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not update favorites.");
+    } finally {
+      setFavoriteSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    const fetchAvailability = async () => {
+      if (!workspace?.id) return;
+      try {
+        const response = await api.get(`/availability/${workspace.id}`);
+        setAvailabilitySchedule(response.data?.schedule || null);
+        setBookedRanges(response.data?.bookedRanges || []);
+      } catch (availabilityError) {
+        console.error("Failed to fetch workspace availability:", availabilityError);
+      }
+    };
+
+    if (!workspace?.id) return undefined;
+    fetchAvailability();
+    const refreshTimer = window.setInterval(fetchAvailability, 30000);
+    return () => window.clearInterval(refreshTimer);
+  }, [workspace?.id]);
 
   /*
   =========================================================
@@ -286,6 +408,14 @@ function SpaceDetails() {
       return;
     }
 
+    if (!isAvailable) {
+      setBookingError(
+        "This workspace is not currently available for booking."
+      );
+
+      return;
+    }
+
     setShowBookingForm(true);
   };
 
@@ -294,6 +424,8 @@ function SpaceDetails() {
 
     setBookingError("");
     setBookingSuccess("");
+
+    const today = getLocalDateString();
 
     if (
       !bookingData.startDate ||
@@ -306,14 +438,38 @@ function SpaceDetails() {
       return;
     }
 
-    if (
-      bookingData.startDate >=
-      bookingData.endDate
-    ) {
+    if (bookingData.startDate < today) {
       setBookingError(
-        "End date must be after start date."
+        "Start date cannot be earlier than today."
       );
 
+      return;
+    }
+
+    if (bookingData.endDate <= bookingData.startDate) {
+      setBookingError(
+        "End date must be after the start date."
+      );
+
+      return;
+    }
+
+    if (!isAvailable) {
+      setBookingError(
+        "This workspace is currently not available for booking."
+      );
+
+      return;
+    }
+
+    const unavailableDate = getUnavailableBookingDate(
+      availabilitySchedule,
+      bookingData.startDate,
+      bookingData.endDate,
+      bookedRanges
+    );
+    if (unavailableDate) {
+      setBookingError(unavailableDate);
       return;
     }
 
@@ -327,7 +483,7 @@ function SpaceDetails() {
           startDate: bookingData.startDate,
           endDate: bookingData.endDate,
           bookingType: bookingData.bookingType,
-          notes: bookingData.notes,
+          notes: bookingData.notes.trim(),
         }
       );
 
@@ -342,7 +498,6 @@ function SpaceDetails() {
         bookingType: "DAILY",
         notes: "",
       });
-
     } catch (error) {
       console.error(
         "Booking creation error:",
@@ -358,6 +513,31 @@ function SpaceDetails() {
     }
   };
 
+  const handleInquirySubmit = async (event) => {
+    event.preventDefault();
+    setInquiryError("");
+    setInquirySuccess("");
+
+    if (!inquiryMessage.trim()) {
+      setInquiryError("Please enter your question.");
+      return;
+    }
+
+    try {
+      setInquiryLoading(true);
+      const response = await api.post("/inquiries", {
+        workspaceId: workspace.id,
+        message: inquiryMessage.trim(),
+      });
+      setInquirySuccess(response.data?.message || "Inquiry sent successfully.");
+      setInquiryMessage("");
+    } catch (error) {
+      setInquiryError(error.response?.data?.message || "Unable to send inquiry.");
+    } finally {
+      setInquiryLoading(false);
+    }
+  };
+
   /*
   =========================================================
   OTHER VALUES
@@ -367,10 +547,21 @@ function SpaceDetails() {
   const isAvailable =
     workspace.availability === "AVAILABLE";
 
+  const isLimited =
+    workspace.availability === "LIMITED";
+
   const availabilityText =
     availabilityLabels[
     workspace.availability
     ] || "Availability unknown";
+
+  const today = getLocalDateString();
+
+  /*
+  =========================================================
+  RENDER
+  =========================================================
+  */
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -378,8 +569,8 @@ function SpaceDetails() {
       {/* =========================================
           TOP
       ========================================= */}
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
 
+      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         <Link
           to="/spaces"
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-blue-600"
@@ -387,14 +578,13 @@ function SpaceDetails() {
           <ArrowLeft size={17} />
           Back to Explore Spaces
         </Link>
-
       </div>
 
       {/* =========================================
           IMAGE
       ========================================= */}
-      <section className="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
 
+      <section className="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="relative h-[280px] overflow-hidden rounded-2xl sm:h-[400px] lg:h-[500px]">
 
           <img
@@ -406,23 +596,29 @@ function SpaceDetails() {
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/10" />
 
           {/* Type */}
+
           <div className="absolute left-5 top-5 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur">
             {workspace.type}
           </div>
 
           {/* Favorite */}
+
           <button
             type="button"
-            onClick={() =>
-              setFavorite(!favorite)
-            }
+            onClick={toggleWorkspaceFavorite}
+            disabled={favoriteSaving}
             className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-sm backdrop-blur transition hover:scale-105 hover:text-red-500"
-            aria-label="Add workspace to favorites"
+            aria-label={
+              isWorkspaceFavorite
+                ? "Remove workspace from favorites"
+                : "Add workspace to favorites"
+            }
+            aria-pressed={favorite}
           >
             <Heart
               size={18}
               className={
-                favorite
+                isWorkspaceFavorite
                   ? "fill-red-500 text-red-500"
                   : ""
               }
@@ -430,14 +626,15 @@ function SpaceDetails() {
           </button>
 
           {/* Image information */}
+
           <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7">
 
             <div className="flex flex-wrap items-center gap-3">
 
               {/* Rating */}
+
               {workspace.rating > 0 ? (
                 <div className="flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-sm backdrop-blur-md">
-
                   <Star
                     size={15}
                     className="fill-amber-400 text-amber-400"
@@ -450,7 +647,6 @@ function SpaceDetails() {
                   <span className="text-white/70">
                     ({workspace.reviews})
                   </span>
-
                 </div>
               ) : (
                 <div className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur-md">
@@ -459,19 +655,18 @@ function SpaceDetails() {
               )}
 
               {/* Availability */}
+
               <div
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold backdrop-blur-md ${isAvailable
-                    ? "bg-emerald-500/90"
-                    : workspace.availability ===
-                      "LIMITED"
-                      ? "bg-amber-500/90"
-                      : "bg-slate-600/90"
+                  ? "bg-emerald-500/90"
+                  : isLimited
+                    ? "bg-amber-500/90"
+                    : "bg-slate-600/90"
                   }`}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-white" />
                 {availabilityText}
               </div>
-
             </div>
 
             <h1 className="mt-3 text-2xl font-bold sm:text-3xl lg:text-4xl">
@@ -482,16 +677,14 @@ function SpaceDetails() {
               <MapPin size={16} />
               {workspace.location}
             </div>
-
           </div>
-
         </div>
-
       </section>
 
       {/* =========================================
           CONTENT
       ========================================= */}
+
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 
         <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
@@ -499,9 +692,11 @@ function SpaceDetails() {
           {/* =====================================
               LEFT
           ===================================== */}
+
           <div className="space-y-6">
 
             {/* Workspace details */}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
 
               <h2 className="text-xl font-bold text-slate-900">
@@ -556,10 +751,10 @@ function SpaceDetails() {
                 </div>
 
               </div>
-
             </section>
 
             {/* About */}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
 
               <h2 className="text-xl font-bold text-slate-900">
@@ -581,42 +776,50 @@ function SpaceDetails() {
             </section>
 
             {/* Amenities */}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
 
               <h2 className="text-xl font-bold text-slate-900">
                 Amenities & facilities
               </h2>
 
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {workspace.amenities.length > 0 ? (
+                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
 
-                {workspace.amenities.map(
-                  (amenity) => {
-                    const Icon =
-                      amenityIcons[amenity] ||
-                      ShieldCheck;
+                  {workspace.amenities.map(
+                    (amenity) => {
+                      const Icon =
+                        amenityIcons[amenity] ||
+                        ShieldCheck;
 
-                    return (
-                      <div
-                        key={amenity}
-                        className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                          <Icon size={17} />
+                      return (
+                        <div
+                          key={amenity}
+                          className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4"
+                        >
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                            <Icon size={17} />
+                          </div>
+
+                          <span className="text-sm font-medium text-slate-700">
+                            {amenity}
+                          </span>
                         </div>
+                      );
+                    }
+                  )}
 
-                        <span className="text-sm font-medium text-slate-700">
-                          {amenity}
-                        </span>
-                      </div>
-                    );
-                  }
-                )}
-
-              </div>
+                </div>
+              ) : (
+                <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                  No amenities have been listed for this workspace yet.
+                </p>
+              )}
 
             </section>
 
             {/* Location */}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
 
               <div className="flex items-center gap-3">
@@ -652,14 +855,17 @@ function SpaceDetails() {
             </section>
 
             {/* Availability */}
+
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
 
               <div className="flex items-center gap-3">
 
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-xl ${isAvailable
-                      ? "bg-emerald-50 text-emerald-600"
-                      : "bg-amber-50 text-amber-600"
+                    ? "bg-emerald-50 text-emerald-600"
+                    : isLimited
+                      ? "bg-amber-50 text-amber-600"
+                      : "bg-slate-100 text-slate-500"
                     }`}
                 >
                   <CalendarCheck size={20} />
@@ -679,8 +885,10 @@ function SpaceDetails() {
 
               <div
                 className={`mt-5 flex items-center gap-3 rounded-xl p-4 ${isAvailable
-                    ? "bg-emerald-50"
-                    : "bg-amber-50"
+                  ? "bg-emerald-50"
+                  : isLimited
+                    ? "bg-amber-50"
+                    : "bg-slate-100"
                   }`}
               >
 
@@ -689,7 +897,9 @@ function SpaceDetails() {
                   className={
                     isAvailable
                       ? "shrink-0 text-emerald-600"
-                      : "shrink-0 text-amber-600"
+                      : isLimited
+                        ? "shrink-0 text-amber-600"
+                        : "shrink-0 text-slate-500"
                   }
                 />
 
@@ -697,8 +907,10 @@ function SpaceDetails() {
 
                   <p
                     className={`text-sm font-semibold ${isAvailable
-                        ? "text-emerald-700"
-                        : "text-amber-700"
+                      ? "text-emerald-700"
+                      : isLimited
+                        ? "text-amber-700"
+                        : "text-slate-600"
                       }`}
                   >
                     {isAvailable
@@ -708,26 +920,45 @@ function SpaceDetails() {
 
                   <p
                     className={`mt-0.5 text-xs ${isAvailable
-                        ? "text-emerald-600"
-                        : "text-amber-600"
+                      ? "text-emerald-600"
+                      : isLimited
+                        ? "text-amber-600"
+                        : "text-slate-500"
                       }`}
                   >
                     {isAvailable
                       ? "This workspace is currently available."
-                      : "Please check with the space provider for current availability."}
+                      : isLimited
+                        ? "Limited availability. Please choose your dates carefully."
+                        : "This workspace is currently not accepting new bookings."}
                   </p>
 
                 </div>
 
               </div>
 
+              {bookedRanges.length > 0 && (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-sm font-semibold text-slate-800">Upcoming reservations</h3>
+                  <ul className="mt-2 space-y-1 text-xs text-slate-500">
+                    {bookedRanges.slice(0, 5).map((range) => (
+                      <li key={`${range.startDate}-${range.endDate}`}>
+                        {new Date(range.startDate).toLocaleDateString()} – {new Date(range.endDate).toLocaleDateString()} · {range.status === "PENDING" ? "Request pending" : "Confirmed"}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
             </section>
 
+            <WorkspaceReviews workspaceId={workspace.id} />
           </div>
 
           {/* =====================================
               RIGHT BOOKING CARD
           ===================================== */}
+
           <aside className="lg:sticky lg:top-24 lg:h-fit">
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/5 sm:p-6">
@@ -751,10 +982,14 @@ function SpaceDetails() {
 
               </div>
 
+              {/* Availability */}
+
               <div
                 className={`mt-5 flex items-center gap-2 rounded-xl p-3 ${isAvailable
-                    ? "bg-emerald-50"
-                    : "bg-amber-50"
+                  ? "bg-emerald-50"
+                  : isLimited
+                    ? "bg-amber-50"
+                    : "bg-slate-100"
                   }`}
               >
 
@@ -763,14 +998,18 @@ function SpaceDetails() {
                   className={
                     isAvailable
                       ? "text-emerald-600"
-                      : "text-amber-600"
+                      : isLimited
+                        ? "text-amber-600"
+                        : "text-slate-500"
                   }
                 />
 
                 <span
                   className={`text-sm font-semibold ${isAvailable
-                      ? "text-emerald-700"
-                      : "text-amber-700"
+                    ? "text-emerald-700"
+                    : isLimited
+                      ? "text-amber-700"
+                      : "text-slate-600"
                     }`}
                 >
                   {availabilityText}
@@ -781,6 +1020,7 @@ function SpaceDetails() {
               <div className="my-5 border-t border-slate-100" />
 
               {/* Quick information */}
+
               <div className="space-y-4">
 
                 <div className="flex items-center justify-between">
@@ -832,13 +1072,20 @@ function SpaceDetails() {
                       <p className="mt-1 text-xs text-slate-500">
                         Submit a booking request
                       </p>
+                      {availabilitySchedule?.weekly?.length > 0 && (
+                        <p className="mt-2 text-xs leading-5 text-slate-500">
+                          Hours: {availabilitySchedule.weekly.filter((day) => day.isOpen).map((day) => `${day.day} ${day.openTime}-${day.closeTime}`).join(", ") || "Currently closed"}
+                        </p>
+                      )}
                     </div>
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowBookingForm(false)
-                      }
+                      onClick={() => {
+                        setShowBookingForm(false);
+                        setBookingError("");
+                        setBookingSuccess("");
+                      }}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white hover:text-slate-700"
                       aria-label="Close booking form"
                     >
@@ -853,6 +1100,7 @@ function SpaceDetails() {
                   >
 
                     {/* Start date */}
+
                     <div>
                       <label
                         htmlFor="startDate"
@@ -871,16 +1119,14 @@ function SpaceDetails() {
                         onChange={
                           handleBookingChange
                         }
-                        min={
-                          new Date()
-                            .toISOString()
-                            .split("T")[0]
-                        }
+                        min={today}
+                        required
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                       />
                     </div>
 
                     {/* End date */}
+
                     <div>
                       <label
                         htmlFor="endDate"
@@ -901,15 +1147,15 @@ function SpaceDetails() {
                         }
                         min={
                           bookingData.startDate ||
-                          new Date()
-                            .toISOString()
-                            .split("T")[0]
+                          today
                         }
+                        required
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                       />
                     </div>
 
                     {/* Booking type */}
+
                     <div>
                       <label
                         htmlFor="bookingType"
@@ -944,6 +1190,7 @@ function SpaceDetails() {
                     </div>
 
                     {/* Notes */}
+
                     <div>
                       <label
                         htmlFor="notes"
@@ -960,6 +1207,7 @@ function SpaceDetails() {
                         id="notes"
                         name="notes"
                         rows="3"
+                        maxLength={500}
                         value={
                           bookingData.notes
                         }
@@ -969,26 +1217,62 @@ function SpaceDetails() {
                         placeholder="Tell the provider anything they should know..."
                         className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                       />
+
+                      <p className="mt-1 text-right text-[11px] text-slate-400">
+                        {bookingData.notes.length}/500
+                      </p>
                     </div>
 
                     {/* Error */}
+
                     {bookingError && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium leading-5 text-red-600">
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium leading-5 text-red-600"
+                      >
                         {bookingError}
                       </div>
                     )}
 
                     {/* Success */}
+
                     {bookingSuccess && (
-                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium leading-5 text-emerald-700">
-                        {bookingSuccess}
+                      <div
+                        role="status"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium leading-5 text-emerald-700"
+                      >
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2
+                            size={16}
+                            className="mt-0.5 shrink-0 text-emerald-600"
+                          />
+
+                          <span>
+                            {bookingSuccess}
+                          </span>
+                        </div>
+
+                        <Link
+                          to="/dashboard/bookings"
+                          className="mt-3 inline-flex items-center gap-1.5 font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800"
+                        >
+                          View My Bookings
+                          <ArrowLeft
+                            size={13}
+                            className="rotate-180"
+                          />
+                        </Link>
                       </div>
                     )}
 
                     {/* Submit */}
+
                     <button
                       type="submit"
-                      disabled={bookingLoading}
+                      disabled={
+                        bookingLoading ||
+                        !isAvailable
+                      }
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {bookingLoading ? (
@@ -1012,7 +1296,6 @@ function SpaceDetails() {
                     </button>
 
                   </form>
-
                 </div>
               ) : (
                 /* =================================================
@@ -1026,23 +1309,98 @@ function SpaceDetails() {
                     onClick={handleBookWorkspace}
                     disabled={!isAvailable}
                     className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:shadow-md ${isAvailable
-                        ? "bg-blue-600 hover:bg-blue-700"
-                        : "cursor-not-allowed bg-slate-400"
+                      ? "bg-blue-600 hover:bg-blue-700"
+                      : "cursor-not-allowed bg-slate-400"
                       }`}
                   >
                     <CalendarCheck size={17} />
-                    Book Workspace
+
+                    {isAvailable
+                      ? "Book Workspace"
+                      : workspace.availability ===
+                        "LIMITED"
+                        ? "Limited Availability"
+                        : "Currently Unavailable"}
                   </button>
 
-                  <Link
-                    to="/login"
-                    className="flex w-full items-center justify-center rounded-xl border border-slate-200 px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    Send an Inquiry
-                  </Link>
+                  {/* Inquiry */}
+
+                  {isAuthenticated ? (
+                    showInquiryForm ? (
+                      <form
+                        onSubmit={handleInquirySubmit}
+                        className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-bold text-slate-900">Contact the owner</h3>
+                            <p className="mt-1 text-xs text-slate-500">Ask a question before booking.</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowInquiryForm(false)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-700"
+                            aria-label="Close inquiry form"
+                          >
+                            <X size={17} />
+                          </button>
+                        </div>
+
+                        <textarea
+                          value={inquiryMessage}
+                          onChange={(event) => setInquiryMessage(event.target.value)}
+                          maxLength={1000}
+                          rows={4}
+                          required
+                          placeholder="What would you like to know about this workspace?"
+                          className="mt-4 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                        />
+                        <p className="mt-1 text-right text-[11px] text-slate-400">{inquiryMessage.length}/1000</p>
+
+                        {inquiryError && <p role="alert" className="mt-2 rounded-lg bg-red-50 p-2.5 text-xs font-medium text-red-600">{inquiryError}</p>}
+                        {inquirySuccess && <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2.5 text-xs font-medium text-emerald-700">{inquirySuccess}</p>}
+
+                        <button
+                          type="submit"
+                          disabled={inquiryLoading}
+                          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                        >
+                          {inquiryLoading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}
+                          {inquiryLoading ? "Sending..." : "Send Inquiry"}
+                        </button>
+                        {inquirySuccess && <Link to="/dashboard/inquiries" className="mt-3 block text-center text-xs font-semibold text-indigo-700 underline">View My Inquiries</Link>}
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInquiryError("");
+                          setInquirySuccess("");
+                          setShowInquiryForm(true);
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        <Send size={16} />
+                        Send an Inquiry
+                      </button>
+                    )
+                  ) : (
+                    <Link
+                      to="/login"
+                      state={{
+                        from: `/spaces/${workspace.id}`,
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      <Send size={16} />
+                      Sign in to Inquire
+                    </Link>
+                  )}
 
                 </div>
               )}
+
+              {/* Security / information */}
 
               <div className="mt-5 flex items-start gap-2 text-xs leading-5 text-slate-400">
 
@@ -1060,13 +1418,9 @@ function SpaceDetails() {
               </div>
 
             </div>
-
           </aside>
-
         </div>
-
       </main>
-
     </div>
   );
 }

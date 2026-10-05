@@ -3,6 +3,7 @@ import {
   Search,
   Heart,
   MessageSquare,
+  Users,
   MapPin,
   ArrowRight,
   Building2,
@@ -93,7 +94,7 @@ function UserDashboard() {
           </Link>
 
           {/* Favorites */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <Link to="/dashboard/favorites" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-rose-200 hover:shadow-lg">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-500">
               <Heart size={21} />
             </div>
@@ -106,13 +107,14 @@ function UserDashboard() {
               Keep track of workspaces you are interested in.
             </p>
 
-            <p className="mt-4 text-sm font-semibold text-slate-400">
-              No favorites yet
-            </p>
-          </div>
+            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-rose-600">View Favorites <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></div>
+          </Link>
 
           {/* My Inquiries */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <Link
+            to="/dashboard/inquiries"
+            className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg"
+          >
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
               <MessageSquare size={21} />
             </div>
@@ -125,10 +127,32 @@ function UserDashboard() {
               Track your workspace inquiries and conversations.
             </p>
 
-            <p className="mt-4 text-sm font-semibold text-slate-400">
-              No inquiries yet
+            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-indigo-600">
+              View Inquiries
+              <ArrowRight
+                size={15}
+                className="transition-transform group-hover:translate-x-1"
+              />
+            </div>
+          </Link>
+
+          {/* Manager Meetings */}
+          <Link
+            to="/dashboard/meetings"
+            className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-lg"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600 transition group-hover:bg-violet-600 group-hover:text-white">
+              <Users size={21} />
+            </div>
+            <h2 className="mt-5 font-bold text-slate-900">Manager Meetings</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Share your team expectations with workspace owners.
             </p>
-          </div>
+            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-violet-600">
+              Request a Meeting
+              <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+            </div>
+          </Link>
         </div>
 
         {/* Profile / Smart Matching Section */}
@@ -206,6 +230,12 @@ function UserDashboard() {
                 >
                   Explore Spaces
                 </Link>
+                <Link
+                  to="/dashboard/teams"
+                  className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-white px-5 py-3 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
+                >
+                  Find Similar Teams
+                </Link>
               </div>
             </div>
           </div>
@@ -216,4 +246,3 @@ function UserDashboard() {
 }
 
 export default UserDashboard;
-

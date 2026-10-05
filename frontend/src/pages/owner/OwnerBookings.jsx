@@ -16,21 +16,14 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
 
 function OwnerBookings() {
-  const { user } = useAuth();
-
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionLoading, setActionLoading] = useState("");
   const [rejectingBooking, setRejectingBooking] = useState(null);
   const [responseNote, setResponseNote] = useState("");
-
-  useEffect(() => {
-    fetchBookings();
-  }, []);
 
   const fetchBookings = async () => {
     try {
@@ -51,6 +44,12 @@ function OwnerBookings() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Load booking requests when the owner page mounts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchBookings();
+  }, []);
 
   const formatDate = (date) => {
     if (!date) return "N/A";
@@ -104,6 +103,19 @@ function OwnerBookings() {
         err.response?.data?.message ||
           "Unable to approve this booking."
       );
+    } finally {
+      setActionLoading("");
+    }
+  };
+
+  const completeBooking = async (bookingId) => {
+    try {
+      setActionLoading(bookingId);
+      const response = await api.patch(`/bookings/${bookingId}/complete`);
+      const updatedBooking = response.data?.booking;
+      setBookings((current) => current.map((booking) => booking._id === bookingId ? updatedBooking || { ...booking, status: "COMPLETED" } : booking));
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to mark this booking complete.");
     } finally {
       setActionLoading("");
     }
@@ -632,6 +644,17 @@ function OwnerBookings() {
                             Reject
                           </button>
                         </>
+                      )}
+                      {booking.status === "CONFIRMED" && new Date(booking.endDate) <= new Date() && (
+                        <button
+                          type="button"
+                          onClick={() => completeBooking(booking._id)}
+                          disabled={actionLoading === booking._id}
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <CheckCircle2 size={16} />
+                          {actionLoading === booking._id ? "Processing..." : "Mark Completed"}
+                        </button>
                       )}
                     </div>
                   </div>

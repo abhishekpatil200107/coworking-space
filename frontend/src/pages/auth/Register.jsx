@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { registerUser } from "../../services/authService";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import {
   User,
   Mail,
@@ -11,8 +12,6 @@ import {
   EyeOff,
   ArrowRight,
   Building2,
-  CheckCircle2,
-  ShieldCheck,
 } from "lucide-react";
 
 function Register() {
@@ -78,6 +77,7 @@ function Register() {
         email: form.email.trim(),
         password: form.password,
         phone: form.phone.trim(),
+        role: form.role,
       });
 
       toast.success("Account created successfully!");
@@ -157,9 +157,6 @@ function Register() {
                     Space Owner
                   </option>
 
-                  <option value="ADMIN">
-                    Admin
-                  </option>
                 </select>
 
                 {/* Role information */}
@@ -177,16 +174,6 @@ function Register() {
                   </p>
                 )}
 
-                {form.role === "ADMIN" && (
-                  <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-amber-600">
-                    <ShieldCheck
-                      size={14}
-                      className="mt-0.5 shrink-0"
-                    />
-                    Admin registration will be restricted when
-                    authentication is connected.
-                  </p>
-                )}
 
               </div>
 
@@ -488,19 +475,7 @@ function Register() {
             {/* =================================
                 GOOGLE SIGNUP
             ================================= */}
-            <button
-              type="button"
-              onClick={() =>
-                alert("Google signup will be connected later.")
-              }
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 text-sm font-bold text-slate-600">
-                G
-              </span>
-
-              Continue with Google
-            </button>
+            <GoogleSignInButton role={form.role} requireTerms termsAccepted={agreeTerms} />
 
           </div>
 

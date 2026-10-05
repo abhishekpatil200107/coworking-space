@@ -27,10 +27,6 @@ function MyBookings() {
   const [cancelError, setCancelError] = useState("");
   const [cancelSuccess, setCancelSuccess] = useState("");
 
-  useEffect(() => {
-    fetchBookings();
-  }, []);
-
   // =====================================================
   // FETCH BOOKINGS
   // =====================================================
@@ -53,6 +49,12 @@ function MyBookings() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // Load the user's bookings when the page mounts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchBookings();
+  }, []);
 
   // =====================================================
   // CANCEL BOOKING

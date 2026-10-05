@@ -12,9 +12,12 @@ const createAdmin = async () => {
 
     console.log("MongoDB connected");
 
-    const email = "admin@smartspace.com";
-    const password = "Admin@123";
-    const name = "SmartSpace Admin";
+    const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const password = process.env.ADMIN_PASSWORD;
+    const name = process.env.ADMIN_NAME || "SmartSpace Admin";
+    if (!email || !password || password.length < 12) {
+      throw new Error("Set ADMIN_EMAIL and an ADMIN_PASSWORD of at least 12 characters before provisioning an administrator.");
+    }
 
     const existingAdmin = await User.findOne({ email });
 
@@ -31,7 +34,6 @@ const createAdmin = async () => {
       name,
       email,
       password: hashedPassword,
-      phone: "8888888888",
       role: "ADMIN",
       profileImage: "",
       isActive: true,
@@ -41,15 +43,14 @@ const createAdmin = async () => {
     console.log("ADMIN CREATED SUCCESSFULLY");
     console.log("=================================");
     console.log("Email:", admin.email);
-    console.log("Password:", password);
     console.log("Role:", admin.role);
     console.log("=================================");
 
     await mongoose.disconnect();
   } catch (error) {
     console.error("Error creating admin:", error.message);
-
-    await mongoose.disconnect();
+    if (mongoose.connection.readyState) await mongoose.disconnect();
+    process.exitCode = 1;
   }
 };
 

@@ -11,6 +11,7 @@ const {
   getOwnerBookings,
   approveBooking,
   rejectBooking,
+  completeBooking,
 } = require("../controllers/ownerBookingController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -66,6 +67,13 @@ router.patch(
   protect,
   authorizeRoles("SPACE_OWNER"),
   rejectBooking
+);
+
+router.patch(
+  "/:id/complete",
+  protect,
+  authorizeRoles("SPACE_OWNER"),
+  completeBooking
 );
 
 // ============================================================

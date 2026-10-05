@@ -8,6 +8,9 @@ import {
   LogOut,
   LayoutDashboard,
   Sparkles,
+  Bell,
+  Users,
+  Heart,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
@@ -145,6 +148,12 @@ function Navbar() {
               Smart Matching
             </NavLink>
           )}
+          {isAuthenticated && isNormalUser && (
+            <NavLink to="/dashboard/teams" aria-label="Similar Teams" title="Similar Teams" className={({ isActive }) => `flex h-10 w-10 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${isActive ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700"}`}>
+              <Users size={19} />
+            </NavLink>
+          )}
+          {isAuthenticated && isNormalUser && <NavLink to="/dashboard/favorites" aria-label="Favorites" title="Favorites" className={({ isActive }) => `flex h-10 w-10 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${isActive ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-rose-50 hover:text-rose-700"}`}><Heart size={19} /></NavLink>}
         </nav>
 
         {/* =========================================
@@ -189,6 +198,15 @@ function Navbar() {
               <span className="hidden max-w-[140px] truncate px-2 text-sm font-medium text-slate-500 lg:block">
                 {user?.name}
               </span>
+
+              <Link
+                to="/notifications"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition duration-200 hover:bg-slate-100 hover:text-blue-600"
+                aria-label="Notifications"
+                title="Notifications"
+              >
+                <Bell size={17} />
+              </Link>
 
               {/* Logout */}
               <button
@@ -269,6 +287,12 @@ function Navbar() {
                   Smart Matching
                 </NavLink>
               )}
+              {isAuthenticated && isNormalUser && (
+                <NavLink to="/dashboard/teams" onClick={closeMobileMenu} aria-label="Similar Teams" title="Similar Teams" className={({ isActive }) => `flex h-11 w-11 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${isActive ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700"}`}>
+                  <Users size={19} />
+                </NavLink>
+              )}
+              {isAuthenticated && isNormalUser && <NavLink to="/dashboard/favorites" onClick={closeMobileMenu} aria-label="Favorites" title="Favorites" className={({ isActive }) => `flex h-11 w-11 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${isActive ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-rose-50 hover:text-rose-700"}`}><Heart size={19} /></NavLink>}
             </nav>
 
             {/* =========================================
@@ -340,6 +364,17 @@ function Navbar() {
                     </Link>
                   )}
 
+                  <Link
+                    to="/notifications"
+                    onClick={closeMobileMenu}
+                    className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    aria-label="Notifications"
+                    title="Notifications"
+                  >
+                    <Bell size={17} />
+                    Notifications
+                  </Link>
+
                   {/* Logout */}
                   <button
                     type="button"
@@ -362,4 +397,3 @@ function Navbar() {
 }
 
 export default Navbar;
-

@@ -6,16 +6,14 @@ import {
   MapPin,
   Users,
   Maximize,
-  IndianRupee,
   Plus,
-  Eye,
   Clock,
   CheckCircle2,
   XCircle,
   LoaderCircle,
   AlertCircle,
 } from "lucide-react";
-
+import { toast } from "react-hot-toast";
 import api from "../../services/api";
 
 const workspaceTypeLabels = {
@@ -73,10 +71,52 @@ const getWorkspaceImage = (images) => {
   return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80";
 };
 
-function OwnerSpaces() {
+function OwnerSpaces( ) {
   const [workspaces, setWorkspaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const handleToggleStatus = async (workspace) => {
+    const newStatus = !workspace.isActive;
+
+    const action = newStatus ? "activate" : "deactivate";
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} "${workspace.name}"?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await api.patch(
+        `/workspaces/${workspace._id}/status`,
+        {
+          isActive: newStatus,
+        }
+      );
+
+      toast.success(
+        newStatus
+          ? "Workspace activated successfully."
+          : "Workspace deactivated successfully."
+      );
+
+      setWorkspaces((current) => current.map((item) =>
+        item._id === workspace._id ? { ...item, isActive: newStatus } : item
+      ));
+    } catch (error) {
+      console.error(
+        "Update workspace status error:",
+        error
+      );
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to update workspace status."
+      );
+    }
+  };
 
   useEffect(() => {
     const fetchOwnerWorkspaces = async () => {
@@ -99,7 +139,7 @@ function OwnerSpaces() {
 
         setError(
           error.response?.data?.message ||
-            "Unable to load your workspaces."
+          "Unable to load your workspaces."
         );
       } finally {
         setLoading(false);
@@ -246,7 +286,7 @@ function OwnerSpaces() {
                 {workspaces.map((workspace) => {
                   const verification =
                     verificationConfig[
-                      workspace.verificationStatus
+                    workspace.verificationStatus
                     ] ||
                     verificationConfig.PENDING;
 
@@ -255,7 +295,7 @@ function OwnerSpaces() {
 
                   const availability =
                     availabilityConfig[
-                      workspace.availability
+                    workspace.availability
                     ] ||
                     availabilityConfig.AVAILABLE;
 
@@ -387,53 +427,66 @@ function OwnerSpaces() {
                         {/* AMENITIES */}
                         {workspace.amenities?.length >
                           0 && (
-                          <div className="mt-5">
-                            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                              Amenities
-                            </p>
+                            <div className="mt-5">
+                              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                Amenities
+                              </p>
 
-                            <div className="flex flex-wrap gap-2">
-                              {workspace.amenities
-                                .slice(0, 4)
-                                .map((amenity) => (
-                                  <span
-                                    key={amenity}
-                                    className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600"
-                                  >
-                                    {amenity}
-                                  </span>
-                                ))}
+                              <div className="flex flex-wrap gap-2">
+                                {workspace.amenities
+                                  .slice(0, 4)
+                                  .map((amenity) => (
+                                    <span
+                                      key={amenity}
+                                      className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600"
+                                    >
+                                      {amenity}
+                                    </span>
+                                  ))}
 
-                              {workspace.amenities.length >
-                                4 && (
-                                <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-500">
-                                  +
-                                  {workspace.amenities
-                                    .length - 4}{" "}
-                                  more
-                                </span>
-                              )}
+                                {workspace.amenities.length >
+                                  4 && (
+                                    <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-500">
+                                      +
+                                      {workspace.amenities
+                                        .length - 4}{" "}
+                                      more
+                                    </span>
+                                  )}
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
                         {/* ACTIONS */}
-                        <div className="mt-6 flex gap-3 border-t border-slate-100 pt-5">
+                        <div className="flex flex-col gap-3 sm:flex-row">
+                          {/* View */}
                           <Link
                             to={`/spaces/${workspace._id}`}
-                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                            className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
                           >
-                            <Eye size={17} />
                             View
                           </Link>
 
-                          <button
-                            type="button"
-                            disabled
-                            className="flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-400"
-                            title="Edit will be added in the next step"
+                          {/* Edit */}
+                          <Link
+                            to={`/owner/spaces/edit/${workspace._id}`}
+                            className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
                           >
                             Edit
+                          </Link>
+
+                          {/* Activate / Deactivate */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(workspace)}
+                            className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${workspace.isActive
+                                ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                                : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              }`}
+                          >
+                            {workspace.isActive
+                              ? "Deactivate"
+                              : "Activate"}
                           </button>
                         </div>
                       </div>

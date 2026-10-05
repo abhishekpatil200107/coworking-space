@@ -12,9 +12,12 @@ const createOwner = async () => {
 
     console.log("MongoDB connected");
 
-    const email = "owner@smartspace.com";
-    const password = "Owner@123";
-    const name = "SmartSpace Owner";
+    const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
+    const password = process.env.OWNER_PASSWORD;
+    const name = process.env.OWNER_NAME || "SmartSpace Owner";
+    if (!email || !password || password.length < 12) {
+      throw new Error("Set OWNER_EMAIL and an OWNER_PASSWORD of at least 12 characters before provisioning an owner.");
+    }
 
     const existingOwner = await User.findOne({ email });
 
@@ -31,7 +34,6 @@ const createOwner = async () => {
       name,
       email,
       password: hashedPassword,
-      phone: "9999999999",
       role: "SPACE_OWNER",
       profileImage: "",
       isActive: true,
@@ -41,15 +43,14 @@ const createOwner = async () => {
     console.log("SPACE OWNER CREATED SUCCESSFULLY");
     console.log("=================================");
     console.log("Email:", owner.email);
-    console.log("Password:", password);
     console.log("Role:", owner.role);
     console.log("=================================");
 
     await mongoose.disconnect();
   } catch (error) {
     console.error("Error creating owner:", error.message);
-
-    await mongoose.disconnect();
+    if (mongoose.connection.readyState) await mongoose.disconnect();
+    process.exitCode = 1;
   }
 };
 

@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { toast } from "react-hot-toast";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import {
   Eye,
   EyeOff,
@@ -20,6 +25,7 @@ function Login() {
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -48,7 +54,16 @@ function Login() {
 
       toast.success("Login successful!");
 
-      if (response.user.role === "ADMIN") {
+      const requestedPath = location.state?.from;
+
+      if (requestedPath) {
+        navigate(
+          typeof requestedPath === "string"
+            ? requestedPath
+            : requestedPath.pathname,
+          { replace: true }
+        );
+      } else if (response.user.role === "ADMIN") {
         navigate("/admin");
       } else if (response.user.role === "SPACE_OWNER") {
         navigate("/owner");
@@ -99,40 +114,6 @@ function Login() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/5 sm:p-7">
 
             <form onSubmit={handleSubmit} className="space-y-5">
-
-              {/* =================================
-                  ROLE
-              ================================= */}
-              <div>
-
-                <label
-                  htmlFor="role"
-                  className="mb-2 block text-sm font-semibold text-slate-700"
-                >
-                  Login as
-                </label>
-
-                <select
-                  id="role"
-                  name="role"
-                  value={form.role}
-                  onChange={handleChange}
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 transition focus:border-blue-400 focus:ring-4 focus:ring-blue-50"
-                >
-                  <option value="USER">
-                    User
-                  </option>
-
-                  <option value="SPACE_OWNER">
-                    Space Owner
-                  </option>
-
-                  <option value="ADMIN">
-                    Admin
-                  </option>
-                </select>
-
-              </div>
 
               {/* =================================
                   EMAIL
@@ -289,19 +270,7 @@ function Login() {
             {/* =================================
                 GOOGLE LOGIN
             ================================= */}
-            <button
-              type="button"
-              onClick={() =>
-                alert("Google login will be connected later.")
-              }
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 text-sm font-bold text-slate-600">
-                G
-              </span>
-
-              Continue with Google
-            </button>
+            <GoogleSignInButton />
 
           </div>
 
@@ -330,4 +299,3 @@ function Login() {
 }
 
 export default Login;
-

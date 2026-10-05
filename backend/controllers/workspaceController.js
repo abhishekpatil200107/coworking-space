@@ -1,5 +1,6 @@
 const Workspace = require("../models/Workspace");
 const calculateWorkspaceMatch = require("../utils/matchWorkspace");
+const { recordSearch } = require("../utils/searchAnalytics");
 
 // =========================================
 // CREATE WORKSPACE
@@ -276,6 +277,8 @@ const getWorkspaces = async (req, res) => {
         createdAt: -1,
       });
 
+    await recordSearch(req);
+
     res.status(200).json({
       count: workspaces.length,
       filters: {
@@ -356,6 +359,207 @@ const getOwnerWorkspaces = async (req, res) => {
 
     res.status(500).json({
       message: "Server error while fetching your workspaces",
+    });
+  }
+};
+
+// =========================================
+// UPDATE WORKSPACE
+// SPACE OWNER ONLY
+// OWNER CAN UPDATE ONLY THEIR OWN WORKSPACE
+// =========================================
+
+const updateWorkspace = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const {
+      name,
+      description,
+      workspaceType,
+      capacity,
+      area,
+      location,
+      pricing,
+      amenities,
+      images,
+      availability,
+    } = req.body;
+
+    // -----------------------------------------
+    // FIND WORKSPACE
+    // -----------------------------------------
+
+    const workspace = await Workspace.findById(id);
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found.",
+      });
+    }
+
+    // -----------------------------------------
+    // OWNERSHIP CHECK
+    // -----------------------------------------
+
+    if (workspace.owner.toString() !== req.user.userId) {
+      return res.status(403).json({
+        message:
+          "Access denied. You can update only your own workspace.",
+      });
+    }
+
+    // -----------------------------------------
+    // VALIDATION
+    // -----------------------------------------
+
+    if (
+      !name ||
+      !description ||
+      !workspaceType ||
+      !capacity ||
+      !area ||
+      !location?.address ||
+      !location?.city ||
+      !location?.state
+    ) {
+      return res.status(400).json({
+        message:
+          "Name, description, workspace type, capacity, area and location are required.",
+      });
+    }
+
+    if (Number(capacity) < 1) {
+      return res.status(400).json({
+        message: "Capacity must be at least 1.",
+      });
+    }
+
+    if (Number(area) < 1) {
+      return res.status(400).json({
+        message: "Area must be at least 1 sq.ft.",
+      });
+    }
+
+    // -----------------------------------------
+    // UPDATE WORKSPACE
+    // -----------------------------------------
+
+    workspace.name = name;
+    workspace.description = description;
+    workspace.workspaceType = workspaceType;
+    workspace.capacity = Number(capacity);
+    workspace.area = Number(area);
+
+    workspace.location = location;
+    workspace.pricing = pricing || {};
+    workspace.amenities = amenities || [];
+    workspace.images = images || [];
+    workspace.availability =
+      availability || "AVAILABLE";
+
+    // -----------------------------------------
+    // IMPORTANT:
+    // EDITED WORKSPACE GOES BACK FOR APPROVAL
+    // -----------------------------------------
+
+    workspace.verificationStatus = "PENDING";
+
+    await workspace.save();
+
+    // -----------------------------------------
+    // RESPONSE
+    // -----------------------------------------
+
+    return res.status(200).json({
+      message:
+        "Workspace updated successfully and submitted for approval.",
+      workspace,
+    });
+  } catch (error) {
+    console.error(
+      "Update workspace error:",
+      error
+    );
+
+    return res.status(500).json({
+      message:
+        "Server error while updating workspace.",
+    });
+  }
+};
+
+// =========================================
+// UPDATE WORKSPACE STATUS
+// SPACE OWNER ONLY
+// OWNER CAN ACTIVATE / DEACTIVATE OWN WORKSPACE
+// =========================================
+
+const updateWorkspaceStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isActive } = req.body;
+
+    // -----------------------------------------
+    // VALIDATION
+    // -----------------------------------------
+
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        message: "isActive must be true or false.",
+      });
+    }
+
+    // -----------------------------------------
+    // FIND WORKSPACE
+    // -----------------------------------------
+
+    const workspace = await Workspace.findById(id);
+
+    if (!workspace) {
+      return res.status(404).json({
+        message: "Workspace not found.",
+      });
+    }
+
+    // -----------------------------------------
+    // OWNERSHIP CHECK
+    // -----------------------------------------
+
+    if (workspace.owner.toString() !== req.user.userId) {
+      return res.status(403).json({
+        message:
+          "Access denied. You can change the status only of your own workspace.",
+      });
+    }
+
+    // -----------------------------------------
+    // UPDATE STATUS
+    // -----------------------------------------
+
+    workspace.isActive = isActive;
+
+    await workspace.save();
+
+    // -----------------------------------------
+    // RESPONSE
+    // -----------------------------------------
+
+    return res.status(200).json({
+      message: isActive
+        ? "Workspace activated successfully."
+        : "Workspace deactivated successfully.",
+      workspace,
+    });
+  } catch (error) {
+    console.error(
+      "Update workspace status error:",
+      error
+    );
+
+    return res.status(500).json({
+      message:
+        "Server error while updating workspace status.",
     });
   }
 };
@@ -444,6 +648,9 @@ const getSmartMatches = async (req, res) => {
     matchedWorkspaces.sort(
       (a, b) => b.matchScore - a.matchScore
     );
+    await recordSearch(req, matchedWorkspaces.length ? {
+      matchScore: matchedWorkspaces.reduce((total, workspace) => total + workspace.matchScore, 0) / matchedWorkspaces.length,
+    } : {});
 
     // -----------------------------------------
     // RESPONSE
@@ -479,5 +686,7 @@ module.exports = {
   getWorkspaces,
   getWorkspaceById,
   getOwnerWorkspaces,
+  updateWorkspace,
+  updateWorkspaceStatus,
   getSmartMatches,
 };

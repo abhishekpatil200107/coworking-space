@@ -1,145 +1,90 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-import PublicLayout from "./layouts/PublicLayout";
-
-import Home from "./pages/public/Home";
-import Spaces from "./pages/public/Spaces";
-import SpaceDetails from "./pages/public/SpaceDetails";
-import About from "./pages/public/About";
-import Contact from "./pages/public/Contact";
-
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
-
-import UserDashboard from "./pages/user/UserDashboard";
-import MyBookings from "./pages/user/MyBookings";
-import SmartMatching from "./pages/user/SmartMatching";
-
-import ProtectedRoute from "./components/common/ProtectedRoute";
-
-import OwnerDashboard from "./pages/owner/OwnerDashboard";
-import OwnerSpaces from "./pages/owner/OwnerSpaces";
-import CreateWorkspace from "./pages/owner/CreateWorkspace";
-import OwnerBookings from "./pages/owner/OwnerBookings";
-
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminWorkspaces from "./pages/admin/AdminWorkspaces";
+const PublicLayout = lazy(( ) => import("./layouts/PublicLayout"));
+const Home = lazy(() => import("./pages/public/Home"));
+const Spaces = lazy(() => import("./pages/public/Spaces"));
+const SpaceDetails = lazy(() => import("./pages/public/SpaceDetails"));
+const About = lazy(() => import("./pages/public/About"));
+const Contact = lazy(() => import("./pages/public/Contact"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const Register = lazy(() => import("./pages/auth/Register"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const UserDashboard = lazy(() => import("./pages/user/UserDashboard"));
+const MyBookings = lazy(() => import("./pages/user/MyBookings"));
+const UserInquiries = lazy(() => import("./pages/user/UserInquiries"));
+const SmartMatching = lazy(() => import("./pages/user/SmartMatching"));
+const UserMeetings = lazy(() => import("./pages/user/UserMeetings"));
+const TeamMatching = lazy(() => import("./pages/user/TeamMatching"));
+const Favorites = lazy(() => import("./pages/user/Favorites"));
+const ProtectedRoute = lazy(() => import("./components/common/ProtectedRoute"));
+const OwnerDashboard = lazy(() => import("./pages/owner/OwnerDashboard"));
+const OwnerSpaces = lazy(() => import("./pages/owner/OwnerSpaces"));
+const CreateWorkspace = lazy(() => import("./pages/owner/CreateWorkspace"));
+const OwnerBookings = lazy(() => import("./pages/owner/OwnerBookings"));
+const OwnerInquiries = lazy(() => import("./pages/owner/OwnerInquiries"));
+const OwnerAvailability = lazy(() => import("./pages/owner/OwnerAvailability"));
+const OwnerMeetings = lazy(() => import("./pages/owner/OwnerMeetings"));
+const OwnerAnalytics = lazy(() => import("./pages/owner/OwnerAnalytics"));
+const EditWorkspace = lazy(() => import("./pages/owner/EditWorkspace"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminWorkspaces = lazy(() => import("./pages/admin/AdminWorkspaces"));
+const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
+const AdminBookings = lazy(() => import("./pages/admin/AdminBookings"));
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-
-        {/* =================================
-            PUBLIC ROUTES
-        ================================== */}
-        <Route element={<PublicLayout />}>
-
-          <Route path="/" element={<Home />} />
-
-          <Route
-            path="/spaces"
-            element={<Spaces />}
-          />
-
-          <Route
-            path="/spaces/:id"
-            element={<SpaceDetails />}
-          />
-
-          <Route
-            path="/about"
-            element={<About />}
-          />
-
-          <Route
-            path="/contact"
-            element={<Contact />}
-          />
-
-          <Route
-            path="/login"
-            element={<Login />}
-          />
-
-          <Route
-            path="/register"
-            element={<Register />}
-          />
-
-        </Route>
-
-        {/* =================================
-            USER ROUTES
-        ================================== */}
-        <Route
-          element={
-            <ProtectedRoute allowedRoles={["USER"]} />
-          }
-        >
-          <Route
-            path="/dashboard"
-            element={<UserDashboard />}
-          />
-
-          <Route
-            path="/dashboard/bookings"
-            element={<MyBookings />} />
-
-          <Route
-            path="/dashboard/smart-matching"
-            element={<SmartMatching />}
-          />
-        </Route>
-
-        {/* =================================
-            SPACE OWNER ROUTES
-        ================================== */}
-        <Route
-          element={
-            <ProtectedRoute allowedRoles={["SPACE_OWNER"]} />
-          }
-        >
-          <Route
-            path="/owner"
-            element={<OwnerDashboard />}
-          />
-
-          <Route
-            path="/owner/spaces"
-            element={<OwnerSpaces />}
-          />
-
-          <Route
-            path="/owner/spaces/new"
-            element={<CreateWorkspace />}
-          />
-
-          <Route
-            path="/owner/bookings"
-            element={<OwnerBookings />}
-          />
-        </Route>
-
-        {/* =================================
-            ADMIN ROUTES
-        ================================== */}
-        <Route
-          element={
-            <ProtectedRoute allowedRoles={["ADMIN"]} />
-          }
-        >
-          <Route
-            path="/admin"
-            element={<AdminDashboard />}
-          />
-
-          <Route
-            path="/admin/workspaces"
-            element={<AdminWorkspaces />}
-          />
-        </Route>
-      </Routes>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm font-medium text-slate-500">Loading SmartSpace…</div>}>
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/spaces" element={<Spaces />} />
+            <Route path="/spaces/:id" element={<SpaceDetails />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["USER", "SPACE_OWNER", "ADMIN"]} />}>
+            <Route path="/notifications" element={<Notifications />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["USER"]} />}>
+            <Route path="/dashboard" element={<UserDashboard />} />
+            <Route path="/dashboard/bookings" element={<MyBookings />} />
+            <Route path="/dashboard/inquiries" element={<UserInquiries />} />
+            <Route path="/dashboard/smart-matching" element={<SmartMatching />} />
+            <Route path="/dashboard/meetings" element={<UserMeetings />} />
+            <Route path="/dashboard/teams" element={<TeamMatching />} />
+            <Route path="/dashboard/favorites" element={<Favorites />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["SPACE_OWNER"]} />}>
+            <Route path="/owner" element={<OwnerDashboard />} />
+            <Route path="/owner/spaces" element={<OwnerSpaces />} />
+            <Route path="/owner/spaces/:id" element={<SpaceDetails />} />
+            <Route path="/owner/spaces/new" element={<CreateWorkspace />} />
+            <Route path="/owner/spaces/edit/:id" element={<EditWorkspace />} />
+            <Route path="/owner/bookings" element={<OwnerBookings />} />
+            <Route path="/owner/inquiries" element={<OwnerInquiries />} />
+            <Route path="/owner/availability" element={<OwnerAvailability />} />
+            <Route path="/owner/meetings" element={<OwnerMeetings />} />
+            <Route path="/owner/analytics" element={<OwnerAnalytics />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/workspaces" element={<AdminWorkspaces />} />
+            <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/bookings" element={<AdminBookings />} />
+            <Route path="/admin/workspaces/:id" element={<SpaceDetails />} />
+            <Route path="/admin/analytics" element={<AdminAnalytics />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

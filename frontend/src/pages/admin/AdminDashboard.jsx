@@ -1,423 +1,61 @@
-import {
-  Users,
-  Building2,
-  CalendarCheck,
-  MessageSquare,
-  TrendingUp,
-  UserCheck,
-  Clock,
-  ArrowRight,
-} from "lucide-react";
-
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight, BarChart3, Building2, CalendarCheck, Clock3, LoaderCircle, ShieldCheck, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import api from "../../services/api";
+
+const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : "—";
+const toneStyles = {
+  blue: "bg-blue-50 text-blue-600",
+  indigo: "bg-indigo-50 text-indigo-600",
+  violet: "bg-violet-50 text-violet-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  amber: "bg-amber-50 text-amber-600",
+  rose: "bg-rose-50 text-rose-600",
+};
 
 function AdminDashboard() {
   const { user } = useAuth();
-
-  return (
-    <div className="min-h-screen bg-slate-50">
-
-      {/* =================================
-          HEADER
-      ================================= */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-
-          <p className="text-sm font-semibold text-blue-600">
-            Admin Dashboard
-          </p>
-
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Welcome back, {user?.name || "Admin"} 👋
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Manage users, workspaces, bookings, and platform activity.
-          </p>
-
-        </div>
-      </section>
-
-      {/* =================================
-          MAIN CONTENT
-      ================================= */}
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-
-        {/* =================================
-            STATISTICS
-        ================================= */}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-
-          {/* Users */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">
-                  Total Users
-                </p>
-
-                <p className="mt-2 text-3xl font-bold text-slate-900">
-                  1,248
-                </p>
-              </div>
-
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <Users size={21} />
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center gap-1 text-xs font-medium text-emerald-600">
-              <TrendingUp size={14} />
-              12% this month
-            </div>
-          </div>
-
-          {/* Workspaces */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">
-                  Workspaces
-                </p>
-
-                <p className="mt-2 text-3xl font-bold text-slate-900">
-                  186
-                </p>
-              </div>
-
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Building2 size={21} />
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center gap-1 text-xs font-medium text-emerald-600">
-              <TrendingUp size={14} />
-              8 new this month
-            </div>
-          </div>
-
-          {/* Bookings */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">
-                  Bookings
-                </p>
-
-                <p className="mt-2 text-3xl font-bold text-slate-900">
-                  324
-                </p>
-              </div>
-
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                <CalendarCheck size={21} />
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center gap-1 text-xs font-medium text-emerald-600">
-              <TrendingUp size={14} />
-              18% this month
-            </div>
-          </div>
-
-          {/* Pending */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500">
-                  Pending Requests
-                </p>
-
-                <p className="mt-2 text-3xl font-bold text-slate-900">
-                  24
-                </p>
-              </div>
-
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                <Clock size={21} />
-              </div>
-            </div>
-
-            <div className="mt-4 text-xs font-medium text-amber-600">
-              Requires attention
-            </div>
-          </div>
-
-        </div>
-
-        {/* =================================
-            MANAGEMENT CARDS
-        ================================= */}
-        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-
-          {/* Users */}
-          <div className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg">
-
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition group-hover:bg-blue-600 group-hover:text-white">
-              <UserCheck size={21} />
-            </div>
-
-            <h2 className="mt-5 font-bold text-slate-900">
-              Manage Users
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              View and manage registered SmartSpace users.
-            </p>
-
-            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-blue-600">
-              Manage
-              <ArrowRight
-                size={15}
-                className="transition-transform group-hover:translate-x-1"
-              />
-            </div>
-
-          </div>
-
-          {/* Workspaces */}
-          <Link
-            to="/admin/workspaces"
-            className="group block rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg"
-          >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
-              <Building2 size={21} />
-            </div>
-
-            <h2 className="mt-5 font-bold text-slate-900">
-              Manage Workspaces
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Review and manage workspace listings.
-            </p>
-
-            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-blue-600">
-              Manage
-              <ArrowRight
-                size={15}
-                className="transition-transform group-hover:translate-x-1"
-              />
-            </div>
-          </Link>
-
-          {/* Bookings */}
-          <div className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg">
-
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white">
-              <CalendarCheck size={21} />
-            </div>
-
-            <h2 className="mt-5 font-bold text-slate-900">
-              Manage Bookings
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Monitor workspace bookings and requests.
-            </p>
-
-            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-blue-600">
-              Manage
-              <ArrowRight
-                size={15}
-                className="transition-transform group-hover:translate-x-1"
-              />
-            </div>
-
-          </div>
-
-          {/* Inquiries */}
-          <div className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg">
-
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition group-hover:bg-rose-600 group-hover:text-white">
-              <MessageSquare size={21} />
-            </div>
-
-            <h2 className="mt-5 font-bold text-slate-900">
-              Inquiries
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Review user inquiries and provider communication.
-            </p>
-
-            <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-blue-600">
-              Manage
-              <ArrowRight
-                size={15}
-                className="transition-transform group-hover:translate-x-1"
-              />
-            </div>
-
-          </div>
-
-        </div>
-
-        {/* =================================
-            RECENT ACTIVITY
-        ================================= */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-3">
-
-          {/* Recent Users */}
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
-
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-
-              <div>
-                <h2 className="font-bold text-slate-900">
-                  Recent Users
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-500">
-                  Recently registered users
-                </p>
-              </div>
-
-              <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600">
-                1,248 total
-              </span>
-
-            </div>
-
-            <div className="divide-y divide-slate-100">
-
-              <div className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-600">
-                    RS
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Rahul Sharma
-                    </p>
-
-                    <p className="text-xs text-slate-500">
-                      User
-                    </p>
-                  </div>
-                </div>
-
-                <span className="text-xs text-slate-400">
-                  Today
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-600">
-                    AP
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Amit Patil
-                    </p>
-
-                    <p className="text-xs text-slate-500">
-                      Space Owner
-                    </p>
-                  </div>
-                </div>
-
-                <span className="text-xs text-slate-400">
-                  Yesterday
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-600">
-                    SK
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Sneha Kulkarni
-                    </p>
-
-                    <p className="text-xs text-slate-500">
-                      User
-                    </p>
-                  </div>
-                </div>
-
-                <span className="text-xs text-slate-400">
-                  2 days ago
-                </span>
-              </div>
-
-            </div>
-
-          </div>
-
-          {/* Platform Status */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-
-            <h2 className="font-bold text-slate-900">
-              Platform Status
-            </h2>
-
-            <p className="mt-1 text-xs text-slate-500">
-              SmartSpace system overview
-            </p>
-
-            <div className="mt-6 space-y-5">
-
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-600">
-                  Platform
-                </span>
-
-                <span className="flex items-center gap-2 text-xs font-semibold text-emerald-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Operational
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-600">
-                  Database
-                </span>
-
-                <span className="flex items-center gap-2 text-xs font-semibold text-emerald-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Connected
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-600">
-                  Availability
-                </span>
-
-                <span className="flex items-center gap-2 text-xs font-semibold text-emerald-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Real-time
-                </span>
-              </div>
-
-            </div>
-
-            <div className="mt-6 rounded-xl bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-500">
-                This dashboard currently uses sample statistics.
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-slate-400">
-                We will connect these values to MongoDB when the admin APIs
-                are implemented.
-              </p>
-            </div>
-
-          </div>
-
-        </div>
-
-      </main>
-    </div>
-  );
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api.get("/analytics/admin").then(({ data }) => { if (active) setStats(data); })
+      .catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Unable to load platform metrics."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const cards = stats ? [
+    { label: "Users", value: stats.users, icon: Users, tone: "blue" },
+    { label: "Space owners", value: stats.owners, icon: ShieldCheck, tone: "indigo" },
+    { label: "Approved spaces", value: stats.approvedWorkspaces, icon: Building2, tone: "violet" },
+    { label: "Booking requests", value: stats.bookings, icon: CalendarCheck, tone: "emerald" },
+    { label: "Pending bookings", value: stats.pendingBookings, icon: Clock3, tone: "amber" },
+    { label: "Pending listings", value: stats.pendingWorkspaces, icon: Building2, tone: "rose" },
+  ] : [];
+  const links = [
+    { href: "/admin/users", name: "Manage users", description: "Search accounts and control access", icon: Users, tone: "blue" },
+    { href: "/admin/workspaces", name: "Approve workspaces", description: "Review owner submissions", icon: Building2, tone: "indigo" },
+    { href: "/admin/bookings", name: "View bookings", description: "Monitor platform reservations", icon: CalendarCheck, tone: "emerald" },
+    { href: "/admin/analytics", name: "Platform analytics", description: "Inspect conversion and satisfaction KPIs", icon: BarChart3, tone: "violet" },
+  ];
+
+  return <div className="min-h-screen bg-slate-50">
+    <header className="border-b border-slate-200 bg-white"><div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><p className="text-sm font-semibold text-blue-600">Administrator workspace</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Welcome back, {user?.name || "Admin"}</h1><p className="mt-2 text-sm text-slate-500">Live operations overview and platform controls.</p></div></header>
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {error && <p role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+      {loading ? <div className="flex min-h-56 items-center justify-center rounded-2xl border border-slate-200 bg-white"><LoaderCircle size={32} className="animate-spin text-blue-600"/></div> : <>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{cards.map((card) => { const Icon = card.icon; return <article key={card.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-sm font-medium text-slate-500">{card.label}</p><p className="mt-2 text-3xl font-bold text-slate-900">{card.value ?? 0}</p></div><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${toneStyles[card.tone]}`}><Icon size={21}/></span></div></article>; })}</div>
+        <section className="mt-8"><div className="mb-4"><h2 className="text-xl font-bold text-slate-900">Management</h2><p className="mt-1 text-sm text-slate-500">Open an operational view to review or manage platform records.</p></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{links.map((item) => { const Icon = item.icon; return <Link key={item.href} to={item.href} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${toneStyles[item.tone]}`}><Icon size={21}/></span><h3 className="mt-4 font-bold text-slate-900">{item.name}</h3><p className="mt-1 text-sm leading-5 text-slate-500">{item.description}</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-blue-600">Open <ArrowRight size={15} className="transition group-hover:translate-x-1"/></span></Link>; })}</div></section>
+        <section className="mt-8 grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h2 className="font-bold text-slate-900">Recent accounts</h2><p className="text-xs text-slate-500">Latest user and owner registrations</p></div><Link to="/admin/users" className="text-sm font-semibold text-blue-600">All users</Link></div><div className="divide-y divide-slate-100">{stats?.recentUsers?.length ? stats.recentUsers.map((person) => <div key={person._id} className="flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{person.name}</p><p className="truncate text-xs text-slate-500">{person.email}</p></div><div className="shrink-0 text-right"><p className="text-xs font-medium text-slate-600">{person.role === "SPACE_OWNER" ? "Space owner" : "User"}</p><p className="text-[11px] text-slate-400">{dateLabel(person.createdAt)}</p></div></div>) : <p className="px-5 py-8 text-sm text-slate-500">No registered accounts yet.</p>}</div></div>
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><div><h2 className="font-bold text-slate-900">Recent bookings</h2><p className="text-xs text-slate-500">Latest booking requests across the platform</p></div><Link to="/admin/bookings" className="text-sm font-semibold text-blue-600">All bookings</Link></div><div className="divide-y divide-slate-100">{stats?.recentBookings?.length ? stats.recentBookings.map((booking) => <div key={booking._id} className="flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{booking.workspace?.name || "Workspace"}</p><p className="truncate text-xs text-slate-500">{booking.user?.name || "Customer"} · {dateLabel(booking.createdAt)}</p></div><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">{booking.status}</span></div>) : <p className="px-5 py-8 text-sm text-slate-500">No booking activity yet.</p>}</div></div>
+        </section>
+      </>}
+    </main>
+  </div>;
 }
-
 export default AdminDashboard;

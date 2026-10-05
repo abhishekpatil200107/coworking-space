@@ -5,25 +5,30 @@ const {
   getWorkspaces,
   getWorkspaceById,
   getOwnerWorkspaces,
+  updateWorkspace,
+  updateWorkspaceStatus,
   getSmartMatches,
 } = require("../controllers/workspaceController");
 
 const { protect } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
+const { optionalAuth } = require("../middleware/optionalAuthMiddleware");
 
 const router = express.Router();
 
-// =========================================
+// =====================================================
 // PUBLIC ROUTES
-// =========================================
+// =====================================================
 
-// Get all approved workspaces
-router.get("/", getWorkspaces);
+router.get("/", optionalAuth, getWorkspaces);
 
-// Smart workspace matching
-router.post("/smart-match", getSmartMatches);
+router.post("/smart-match", optionalAuth, getSmartMatches);
 
-// Get owner's own workspaces
+// =====================================================
+// SPACE OWNER ROUTES
+// =====================================================
+
+// Get owner's workspaces
 router.get(
   "/owner/my-spaces",
   protect,
@@ -31,15 +36,32 @@ router.get(
   getOwnerWorkspaces
 );
 
-// Get one approved workspace
-// Keep this AFTER the specific routes above
+// Activate / Deactivate workspace
+router.patch(
+  "/:id/status",
+  protect,
+  authorizeRoles("SPACE_OWNER"),
+  updateWorkspaceStatus
+);
+
+// Update workspace
+router.put(
+  "/:id",
+  protect,
+  authorizeRoles("SPACE_OWNER"),
+  updateWorkspace
+);
+
+// =====================================================
+// PUBLIC SINGLE WORKSPACE
+// =====================================================
+
 router.get("/:id", getWorkspaceById);
 
-// =========================================
-// SPACE OWNER ROUTES
-// =========================================
+// =====================================================
+// CREATE WORKSPACE
+// =====================================================
 
-// Create a new workspace
 router.post(
   "/",
   protect,

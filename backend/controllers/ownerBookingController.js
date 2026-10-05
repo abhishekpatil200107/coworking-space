@@ -1,5 +1,6 @@
 const Booking = require("../models/Booking");
 const Workspace = require("../models/Workspace");
+const createNotification = require("../utils/createNotification");
 
 // ============================================================
 // GET OWNER BOOKING REQUESTS
@@ -90,6 +91,14 @@ const approveBooking = async (req, res) => {
 
     await booking.save();
 
+    await createNotification({
+      recipient: booking.user,
+      type: "BOOKING_APPROVED",
+      title: "Booking approved",
+      message: "Your workspace booking request has been approved.",
+      link: "/dashboard/bookings",
+    });
+
     const updatedBooking =
       await Booking.findById(booking._id)
         .populate(
@@ -157,6 +166,14 @@ const rejectBooking = async (req, res) => {
 
     await booking.save();
 
+    await createNotification({
+      recipient: booking.user,
+      type: "BOOKING_REJECTED",
+      title: "Booking rejected",
+      message: "Your workspace booking request has been rejected.",
+      link: "/dashboard/bookings",
+    });
+
     const updatedBooking =
       await Booking.findById(booking._id)
         .populate(
@@ -190,8 +207,36 @@ const rejectBooking = async (req, res) => {
   }
 };
 
+const completeBooking = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, owner: req.user.userId });
+    if (!booking) return res.status(404).json({ message: "Booking not found or you do not have permission to manage it." });
+    if (booking.status !== "CONFIRMED") return res.status(400).json({ message: "Only confirmed bookings can be completed." });
+    if (booking.endDate > new Date()) return res.status(400).json({ message: "A booking can only be completed after its end date." });
+    booking.status = "COMPLETED";
+    booking.responseNote = "Your completed stay was confirmed by the workspace owner.";
+    await booking.save();
+    await createNotification({
+      recipient: booking.user,
+      type: "BOOKING_COMPLETED",
+      title: "Booking completed",
+      message: "Your workspace booking has been marked complete. You can now leave a verified review.",
+      link: "/dashboard/bookings",
+    });
+    const updatedBooking = await Booking.findById(booking._id)
+      .populate("workspace", "name workspaceType location pricing images")
+      .populate("user", "name email phone")
+      .populate("owner", "name email phone");
+    res.json({ message: "Booking marked as completed.", booking: updatedBooking });
+  } catch (error) {
+    console.error("Complete booking error:", error);
+    res.status(500).json({ message: "Unable to complete this booking." });
+  }
+};
+
 module.exports = {
   getOwnerBookings,
   approveBooking,
   rejectBooking,
+  completeBooking,
 };

@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Zap,
   Plus,
-  X,
   CheckCircle2,
   LoaderCircle,
 } from "lucide-react";

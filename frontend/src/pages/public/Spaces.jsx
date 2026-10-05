@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import {
   Search,
   MapPin,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 
 const amenityIcons = {
   "Wi-Fi": Wifi,
@@ -55,7 +57,7 @@ const getWorkspaceImage = (images) => {
   return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80";
 };
 
-const transformWorkspace = (workspace) => {
+const transformWorkspace = (workspace ) => {
   const locationParts = [
     workspace.location?.city,
     workspace.location?.state,
@@ -102,6 +104,9 @@ const transformWorkspace = (workspace) => {
 };
 
 function Spaces() {
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [workspaces, setWorkspaces] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -135,6 +140,8 @@ function Spaces() {
     useState(false);
 
   const [favorites, setFavorites] = useState([]);
+  const [favoriteBusy, setFavoriteBusy] = useState({});
+  const [compareIds, setCompareIds] = useState([]);
 
   // =========================================
   // AVAILABLE AMENITIES
@@ -216,6 +223,7 @@ function Spaces() {
           );
 
         setWorkspaces(formattedWorkspaces);
+        setCompareIds((current) => current.filter((id) => formattedWorkspaces.some((workspace) => workspace.id === id)));
       } catch (error) {
         console.error(
           "Failed to fetch workspaces:",
@@ -244,18 +252,47 @@ function Spaces() {
     selectedAmenities,
   ]);
 
-  // =========================================
-  // FAVORITES
-  // =========================================
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== "USER") return undefined;
+    let active = true;
+    api.get("/users/favorites").then((response) => {
+      if (active) setFavorites((response.data?.favorites || []).map((workspace) => String(workspace._id)));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [isAuthenticated, user?.role]);
 
-  const toggleFavorite = (id) => {
-    setFavorites((current) =>
-      current.includes(id)
-        ? current.filter(
-            (item) => item !== id
-          )
-        : [...current, id]
-    );
+  const visibleFavorites = user?.role === "USER" ? favorites : [];
+
+  const toggleFavorite = async (id) => {
+    if (!isAuthenticated) {
+      toast("Sign in to save favorite workspaces.");
+      navigate("/login", { state: { from: `${location.pathname}${location.search}` } });
+      return;
+    }
+    if (user?.role !== "USER") {
+      toast.error("Favorites are available for user accounts.");
+      return;
+    }
+    if (favoriteBusy[id]) return;
+    setFavoriteBusy((current) => ({ ...current, [id]: true }));
+    const isSaved = favorites.includes(String(id));
+    try {
+      const response = isSaved
+        ? await api.delete(`/users/favorites/${id}`)
+        : await api.put(`/users/favorites/${id}`);
+      setFavorites((response.data?.favoriteIds || []).map(String));
+      toast.success(isSaved ? "Removed from favorites." : "Saved to favorites.");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not update favorites.");
+    } finally {
+      setFavoriteBusy((current) => ({ ...current, [id]: false }));
+    }
+  };
+
+  const toggleCompare = (id) => {
+    setCompareIds((current) => current.includes(id)
+      ? current.filter((item) => item !== id)
+      : current.length < 3 ? [...current, id] : current);
   };
 
   // =========================================
@@ -310,6 +347,10 @@ function Spaces() {
   const filteredWorkspaces = useMemo(
     () => workspaces,
     [workspaces]
+  );
+  const compareWorkspaces = useMemo(
+    () => filteredWorkspaces.filter((workspace) => compareIds.includes(workspace.id)),
+    [compareIds, filteredWorkspaces]
   );
 
   // =========================================
@@ -845,6 +886,23 @@ function Spaces() {
 
             </div>
 
+            {compareIds.length > 0 && (
+              <section className="mb-6 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm" aria-label="Workspace comparison">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                  <div><h2 className="font-bold text-slate-900">Compare workspaces</h2><p className="mt-1 text-xs text-slate-500">Choose up to three listings to compare side by side.</p></div>
+                  <button type="button" onClick={() => setCompareIds([])} className="text-sm font-semibold text-slate-500 hover:text-red-600">Clear comparison</button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[700px] text-left text-sm">
+                    <thead><tr><th className="w-36 bg-slate-50 px-4 py-3 text-xs uppercase text-slate-500">Details</th>{compareWorkspaces.map((workspace) => <th key={workspace.id} className="min-w-48 border-l border-slate-100 px-4 py-3"><div className="font-semibold text-slate-900">{workspace.name}</div><Link to={`/spaces/${workspace.id}`} className="mt-1 inline-block text-xs text-blue-600 hover:underline">View listing</Link></th>)}</tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[["Location", (item) => item.location], ["Workspace type", (item) => item.type], ["Monthly price", (item) => `₹${item.price.toLocaleString("en-IN")}`], ["Capacity", (item) => `${item.capacity} people`], ["Area", (item) => `${item.area} sq.ft`], ["Availability", (item) => availabilityLabels[item.availability] || "Unknown"], ["Amenities", (item) => item.amenities.length ? item.amenities.join(", ") : "Not specified"]].map(([label, getValue]) => <tr key={label}><th className="bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600">{label}</th>{compareWorkspaces.map((workspace) => <td key={workspace.id} className="border-l border-slate-100 px-4 py-3 text-slate-700">{getValue(workspace)}</td>)}</tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
             {/* Workspace Grid */}
 
             {filteredWorkspaces.length > 0 ? (
@@ -856,7 +914,7 @@ function Spaces() {
 
                     <article
                       key={workspace.id}
-                      className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/5"
+                      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-900/5"
                     >
 
                       {/* Image */}
@@ -881,19 +939,20 @@ function Spaces() {
 
                         <button
                           type="button"
+                          disabled={Boolean(favoriteBusy[workspace.id])}
                           onClick={() =>
                             toggleFavorite(
                               workspace.id
                             )
                           }
                           className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow-sm backdrop-blur transition hover:scale-105"
-                          aria-label="Add workspace to favorites"
+                          aria-label={visibleFavorites.includes(String(workspace.id)) ? "Remove workspace from favorites" : "Add workspace to favorites"}
                         >
 
                           <Heart
                             size={17}
                             className={
-                              favorites.includes(
+                              visibleFavorites.includes(
                                 workspace.id
                               )
                                 ? "fill-red-500 text-red-500"
@@ -930,7 +989,7 @@ function Spaces() {
 
                       {/* Card Body */}
 
-                      <div className="p-5">
+                      <div className="flex flex-1 flex-col p-5">
 
                         {/* Name + Rating */}
 
@@ -1061,31 +1120,30 @@ function Spaces() {
 
                         {/* Price + CTA */}
 
-                        <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-5">
-
-                          <div>
-
-                            <span className="text-xl font-bold text-slate-900">
-                              ₹
-                              {workspace.price.toLocaleString(
-                                "en-IN"
-                              )}
-                            </span>
-
-                            <span className="ml-1 text-xs text-slate-500">
-                              /month
-                            </span>
-
+                        <div className="mt-auto border-t border-slate-100 pt-5">
+                          <div className="mb-3 flex items-end justify-between gap-3">
+                            <div className="whitespace-nowrap">
+                              <span className="text-xl font-bold text-slate-900">₹{workspace.price.toLocaleString("en-IN")}</span>
+                              <span className="ml-1 text-xs text-slate-500">/month</span>
+                            </div>
+                            <Link
+                              to={`/spaces/${workspace.id}`}
+                              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                            >
+                              View Details
+                            </Link>
                           </div>
-
-                          <Link
-                            to={`/spaces/${workspace.id}`}
-                            className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-600"
-                          >
-                            View Details
-                          </Link>
-
                         </div>
+
+                        <button
+                          type="button"
+                          aria-pressed={compareIds.includes(workspace.id)}
+                          disabled={!compareIds.includes(workspace.id) && compareIds.length >= 3}
+                          onClick={() => toggleCompare(workspace.id)}
+                          className="mt-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {compareIds.includes(workspace.id) ? "Remove from comparison" : compareIds.length >= 3 ? "Comparison full (3 max)" : "Add to compare"}
+                        </button>
 
                       </div>
 
