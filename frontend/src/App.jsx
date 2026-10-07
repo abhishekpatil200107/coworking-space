@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-const PublicLayout = lazy(( ) => import("./layouts/PublicLayout"));
+const PublicLayout = lazy(() => import("./layouts/PublicLayout"));
 const Home = lazy(() => import("./pages/public/Home"));
 const Spaces = lazy(() => import("./pages/public/Spaces"));
 const SpaceDetails = lazy(() => import("./pages/public/SpaceDetails"));
@@ -20,6 +20,7 @@ const UserMeetings = lazy(() => import("./pages/user/UserMeetings"));
 const TeamMatching = lazy(() => import("./pages/user/TeamMatching"));
 const Favorites = lazy(() => import("./pages/user/Favorites"));
 const ProtectedRoute = lazy(() => import("./components/common/ProtectedRoute"));
+const GuestRoute = lazy(() => import("./components/common/GuestRoute"));
 const OwnerDashboard = lazy(() => import("./pages/owner/OwnerDashboard"));
 const OwnerSpaces = lazy(() => import("./pages/owner/OwnerSpaces"));
 const CreateWorkspace = lazy(() => import("./pages/owner/CreateWorkspace"));
@@ -46,8 +47,10 @@ function App() {
             <Route path="/spaces/:id" element={<SpaceDetails />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route element={<GuestRoute />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Route>
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
