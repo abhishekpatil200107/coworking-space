@@ -1,397 +1,118 @@
-import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import {
-  Menu,
-  X,
-  Building2,
   ArrowRight,
-  LogOut,
-  LayoutDashboard,
-  Sparkles,
+  ArrowUpRight,
   Bell,
-  Users,
-  Heart,
+  Building2,
+  Compass,
+  House,
+  Info,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Menu,
+  Search,
+  X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
+const publicLinks = [
+  { label: "Home", to: "/", icon: House },
+  { label: "Explore spaces", to: "/spaces", icon: Search },
+  { label: "About SmartSpace", to: "/#about", icon: Info },
+  { label: "Contact", to: "/#contact", icon: Mail },
+];
+
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+  const location = useLocation();
+  const closeButtonRef = useRef(null);
+  const menuButtonRef = useRef(null);
   const { user, isAuthenticated, logout } = useAuth();
 
-  const navItems = [
-    {
-      name: "Home",
-      path: "/",
-    },
-    {
-      name: "Explore Spaces",
-      path: "/spaces",
-    },
-    {
-      name: "About",
-      path: "/about",
-    },
-    {
-      name: "Contact",
-      path: "/contact",
-    },
-  ];
-
-  const closeMobileMenu = () => {
-    setMobileMenuOpen(false);
+  const dashboardPath = user?.role === "ADMIN" ? "/admin" : user?.role === "SPACE_OWNER" ? "/owner" : "/dashboard";
+  const dashboardLabel = user?.role === "ADMIN" ? "Admin dashboard" : user?.role === "SPACE_OWNER" ? "Owner dashboard" : "My dashboard";
+  const closeMenu = () => setMobileMenuOpen(false);
+  const isLinkActive = (to, routeActive) => {
+    if (to === "/") return location.pathname === "/" && !location.hash;
+    if (to.startsWith("/#")) return location.pathname === "/" && location.hash === to.slice(1);
+    return routeActive;
   };
 
-  // =========================================
-  // GET DASHBOARD PATH BASED ON ROLE
-  // =========================================
-  const getDashboardPath = () => {
-    if (user?.role === "ADMIN") {
-      return "/admin";
-    }
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const menuButton = menuButtonRef.current;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+    const onKeyDown = (event) => { if (event.key === "Escape") closeMenu(); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      menuButton?.focus();
+    };
+  }, [mobileMenuOpen]);
 
-    if (user?.role === "SPACE_OWNER") {
-      return "/owner";
-    }
+  useEffect(() => {
+    const closeOnHistoryNavigation = () => closeMenu();
+    window.addEventListener("popstate", closeOnHistoryNavigation);
+    return () => window.removeEventListener("popstate", closeOnHistoryNavigation);
+  }, []);
 
-    return "/dashboard";
-  };
-
-  // =========================================
-  // GET DASHBOARD LABEL BASED ON ROLE
-  // =========================================
-  const getDashboardLabel = () => {
-    if (user?.role === "ADMIN") {
-      return "Admin Dashboard";
-    }
-
-    if (user?.role === "SPACE_OWNER") {
-      return "Owner Dashboard";
-    }
-
-    return "Dashboard";
-  };
-
-  // =========================================
-  // HANDLE LOGOUT
-  // =========================================
   const handleLogout = () => {
+    closeMenu();
     logout();
-    closeMobileMenu();
   };
-
-  // =========================================
-  // CHECK NORMAL USER
-  // =========================================
-  const isNormalUser = user?.role === "USER";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+    <header className="site-header sticky top-0 z-50">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-
-        {/* =========================================
-            LOGO
-        ========================================= */}
-        <Link
-          to="/"
-          onClick={closeMobileMenu}
-          className="group flex items-center gap-3"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm transition duration-200 group-hover:bg-blue-700 group-hover:shadow-md">
-            <Building2 size={21} strokeWidth={2.2} />
-          </div>
-
-          <div className="flex flex-col">
-            <span className="text-lg font-bold leading-tight tracking-tight text-slate-900">
-              SmartSpace
-            </span>
-
-            <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">
-              Work smarter
-            </span>
-          </div>
+        <Link to="/" onClick={closeMenu} className="group flex items-center gap-3" aria-label="SmartSpace home">
+          <span className="public-brand-mark flex h-10 w-10 items-center justify-center rounded-xl text-white transition duration-300 group-hover:-translate-y-0.5 group-hover:rotate-[-4deg]"><Building2 size={21} /></span>
+          <span><span className="block font-display text-lg font-extrabold leading-tight tracking-tight text-slate-950">Smart<span className="text-gradient">Space</span></span><span className="hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400 sm:block">Work smarter</span></span>
         </Link>
 
-        {/* =========================================
-            DESKTOP NAVIGATION
-        ========================================= */}
-        <nav className="hidden items-center gap-1 md:flex">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) =>
-                `rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? "bg-blue-50 text-blue-600"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-                }`
-              }
-            >
-              {item.name}
-            </NavLink>
-          ))}
-
-          {/* Smart Matching - USER ONLY */}
-          {isAuthenticated && isNormalUser && (
-            <NavLink
-              to="/dashboard/smart-matching"
-              className={({ isActive }) =>
-                `flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 ${
-                  isActive
-                    ? "bg-blue-50 text-blue-600"
-                    : "text-blue-600 hover:bg-blue-50"
-                }`
-              }
-            >
-              <Sparkles size={15} />
-              Smart Matching
-            </NavLink>
-          )}
-          {isAuthenticated && isNormalUser && (
-            <NavLink to="/dashboard/teams" aria-label="Similar Teams" title="Similar Teams" className={({ isActive }) => `flex h-10 w-10 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${isActive ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700"}`}>
-              <Users size={19} />
-            </NavLink>
-          )}
-          {isAuthenticated && isNormalUser && <NavLink to="/dashboard/favorites" aria-label="Favorites" title="Favorites" className={({ isActive }) => `flex h-10 w-10 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${isActive ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-rose-50 hover:text-rose-700"}`}><Heart size={19} /></NavLink>}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 rounded-2xl border border-slate-200/70 bg-white/60 p-1 shadow-xs md:flex">
+          {publicLinks.map(({ label, to }) => <NavLink key={to} to={to} className={({ isActive }) => isLinkActive(to, isActive) ? "public-nav-active rounded-xl px-4 py-2 text-sm font-semibold text-blue-800" : "rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-blue-900"}>{label}</NavLink>)}
         </nav>
 
-        {/* =========================================
-            DESKTOP AUTH / USER ACTIONS
-        ========================================= */}
         <div className="hidden items-center gap-2 md:flex">
-
-          {!isAuthenticated ? (
-            <>
-              <Link
-                to="/login"
-                className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 transition duration-200 hover:bg-slate-100 hover:text-slate-900"
-              >
-                Login
-              </Link>
-
-              <Link
-                to="/register"
-                className="group flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-blue-700 hover:shadow-md"
-              >
-                Get Started
-
-                <ArrowRight
-                  size={16}
-                  className="transition-transform duration-200 group-hover:translate-x-0.5"
-                />
-              </Link>
-            </>
-          ) : (
-            <>
-              {/* Dashboard */}
-              <Link
-                to={getDashboardPath()}
-                className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 transition duration-200 hover:bg-slate-100 hover:text-blue-600"
-              >
-                <LayoutDashboard size={17} />
-
-                {getDashboardLabel()}
-              </Link>
-
-              {/* User Name */}
-              <span className="hidden max-w-[140px] truncate px-2 text-sm font-medium text-slate-500 lg:block">
-                {user?.name}
-              </span>
-
-              <Link
-                to="/notifications"
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition duration-200 hover:bg-slate-100 hover:text-blue-600"
-                aria-label="Notifications"
-                title="Notifications"
-              >
-                <Bell size={17} />
-              </Link>
-
-              {/* Logout */}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 transition duration-200 hover:bg-red-50"
-              >
-                <LogOut size={17} />
-
-                Logout
-              </button>
-            </>
-          )}
+          {!isAuthenticated ? <>
+            <Link to="/login" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">Sign in</Link>
+            <Link to="/register" className="public-primary-button group inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white">Create account <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" /></Link>
+          </> : <>
+            <Link to={dashboardPath} className="public-primary-button inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white"><LayoutDashboard size={16} />{dashboardLabel}</Link>
+            <Link to="/notifications" aria-label="Notifications" title="Notifications" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"><Bell size={17} /></Link>
+            <button type="button" onClick={handleLogout} className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 transition hover:bg-rose-50 hover:text-rose-700">Sign out</button>
+          </>}
         </div>
 
-        {/* =========================================
-            MOBILE MENU BUTTON
-        ========================================= */}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 md:hidden"
-          aria-label={
-            mobileMenuOpen
-              ? "Close navigation menu"
-              : "Open navigation menu"
-          }
-          aria-expanded={mobileMenuOpen}
-        >
-          {mobileMenuOpen ? (
-            <X size={23} />
-          ) : (
-            <Menu size={23} />
-          )}
-        </button>
+        <button ref={menuButtonRef} type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open main menu" aria-haspopup="dialog" aria-expanded={mobileMenuOpen} className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:hidden"><Menu size={21} /></button>
       </div>
 
-      {/* =========================================
-          MOBILE NAVIGATION
-      ========================================= */}
-      {mobileMenuOpen && (
-        <div className="border-t border-slate-200 bg-white md:hidden">
-          <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+      {mobileMenuOpen && <div className="mobile-drawer-enter fixed inset-0 z-[70] bg-[#f4f6fa] md:hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-nav-title">
+        <div className="flex h-[100dvh] flex-col bg-[#f4f6fa]">
+          <div className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-5">
+            <Link to="/" onClick={closeMenu} className="flex items-center gap-3"><span className="public-brand-mark flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md"><Building2 size={20} /></span><span><span className="block text-base font-bold text-slate-950">SmartSpace</span><span id="mobile-nav-title" className="block text-xs text-slate-500">Explore the platform</span></span></Link>
+            <button ref={closeButtonRef} type="button" onClick={closeMenu} aria-label="Close main menu" className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><X size={20} /></button>
+          </div>
 
-            {/* Navigation Links */}
-            <nav className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  onClick={closeMobileMenu}
-                  className={({ isActive }) =>
-                    `rounded-lg px-4 py-3 text-sm font-medium transition ${
-                      isActive
-                        ? "bg-blue-50 text-blue-600"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-                    }`
-                  }
-                >
-                  {item.name}
-                </NavLink>
-              ))}
-
-              {/* Smart Matching - USER ONLY */}
-              {isAuthenticated && isNormalUser && (
-                <NavLink
-                  to="/dashboard/smart-matching"
-                  onClick={closeMobileMenu}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition ${
-                      isActive
-                        ? "bg-blue-50 text-blue-600"
-                        : "text-blue-600 hover:bg-blue-50"
-                    }`
-                  }
-                >
-                  <Sparkles size={17} />
-                  Smart Matching
-                </NavLink>
-              )}
-              {isAuthenticated && isNormalUser && (
-                <NavLink to="/dashboard/teams" onClick={closeMobileMenu} aria-label="Similar Teams" title="Similar Teams" className={({ isActive }) => `flex h-11 w-11 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${isActive ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-violet-50 hover:text-violet-700"}`}>
-                  <Users size={19} />
-                </NavLink>
-              )}
-              {isAuthenticated && isNormalUser && <NavLink to="/dashboard/favorites" onClick={closeMobileMenu} aria-label="Favorites" title="Favorites" className={({ isActive }) => `flex h-11 w-11 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${isActive ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-rose-50 hover:text-rose-700"}`}><Heart size={19} /></NavLink>}
+          <div className="flex-1 overflow-y-auto px-4 py-5">
+            {isAuthenticated && <div className="mb-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-base font-bold text-blue-800">{user?.name?.trim()?.charAt(0)?.toUpperCase() || "S"}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{user?.name || "SmartSpace member"}</span><span className="block truncate text-xs text-slate-500">{user?.email || ""}</span></span></div>}
+            <p className="mb-3 px-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Navigate</p>
+            <nav aria-label="Mobile main navigation" className="space-y-1.5">
+              {publicLinks.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} onClick={closeMenu} className={({ isActive }) => `group flex min-h-[62px] items-center gap-3 rounded-xl px-3.5 py-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isLinkActive(to, isActive) ? "bg-slate-950 text-white shadow-sm" : "text-slate-700 hover:bg-white"}`}><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10"><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{label}</span><span className="mt-0.5 block text-xs text-current/65">{to === "/" ? "Return to the landing page" : to === "/spaces" ? "Search available listings" : to === "/#about" ? "How SmartSpace works" : "Get in touch"}</span></span><ArrowUpRight size={15} className="opacity-55" /></NavLink>)}
             </nav>
+          </div>
 
-            {/* =========================================
-                MOBILE AUTH
-            ========================================= */}
-            <div className="mt-4 border-t border-slate-100 pt-4">
-
-              {!isAuthenticated ? (
-                <div className="flex flex-col gap-2">
-
-                  <Link
-                    to="/login"
-                    onClick={closeMobileMenu}
-                    className="rounded-lg px-4 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                  >
-                    Login
-                  </Link>
-
-                  <Link
-                    to="/register"
-                    onClick={closeMobileMenu}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-                  >
-                    Get Started
-
-                    <ArrowRight size={16} />
-                  </Link>
-
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-
-                  {/* User Information */}
-                  <div className="rounded-xl bg-slate-50 px-4 py-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                      Signed in as
-                    </p>
-
-                    <p className="mt-1 truncate text-sm font-semibold text-slate-800">
-                      {user?.name}
-                    </p>
-
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
-                      {user?.email}
-                    </p>
-                  </div>
-
-                  {/* Dashboard */}
-                  <Link
-                    to={getDashboardPath()}
-                    onClick={closeMobileMenu}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-600 transition hover:bg-blue-100"
-                  >
-                    <LayoutDashboard size={17} />
-
-                    {getDashboardLabel()}
-                  </Link>
-
-                  {/* Smart Matching - USER ONLY */}
-                  {isNormalUser && (
-                    <Link
-                      to="/dashboard/smart-matching"
-                      onClick={closeMobileMenu}
-                      className="flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-4 py-3 text-sm font-semibold text-blue-600 transition hover:bg-blue-50"
-                    >
-                      <Sparkles size={17} />
-
-                      Smart Matching
-                    </Link>
-                  )}
-
-                  <Link
-                    to="/notifications"
-                    onClick={closeMobileMenu}
-                    className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                    aria-label="Notifications"
-                    title="Notifications"
-                  >
-                    <Bell size={17} />
-                    Notifications
-                  </Link>
-
-                  {/* Logout */}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                  >
-                    <LogOut size={17} />
-
-                    Logout
-                  </button>
-
-                </div>
-              )}
-            </div>
+          <div className="border-t border-slate-200 bg-white px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {!isAuthenticated ? <div className="grid grid-cols-2 gap-3"><Link to="/login" onClick={closeMenu} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">Sign in</Link><Link to="/register" onClick={closeMenu} className="public-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white">Create account <ArrowRight size={15} /></Link></div> : <div className="grid grid-cols-2 gap-3"><Link to={dashboardPath} onClick={closeMenu} className="public-primary-button flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white"><LayoutDashboard size={16} /> Dashboard</Link><Link to="/notifications" onClick={closeMenu} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700"><Bell size={16} /> Notifications</Link><button type="button" onClick={handleLogout} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-rose-50 text-sm font-semibold text-rose-700"><LogOut size={16} /> Sign out</button></div>}
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-[10px] font-medium text-slate-400"><Compass size={12} /> SmartSpace · Work smarter</p>
           </div>
         </div>
-      )}
+      </div>}
     </header>
   );
 }

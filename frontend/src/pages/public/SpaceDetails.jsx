@@ -51,13 +51,8 @@ const amenityIcons = {
   "Air Conditioning": Building2,
 };
 
-const getWorkspaceImage = (images) => {
-  if (images && images.length > 0) {
-    return images[0];
-  }
-
-  return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1400&q=85";
-};
+const getWorkspaceImage = (images) =>
+  images?.find((image) => typeof image === "string" && image.trim()) || "/images/workspace-hero.webp";
 
 /*
 =========================================================
@@ -66,7 +61,7 @@ LOCAL DATE HELPER
 Uses the user's local date instead of UTC.
 This avoids date mismatches around midnight.
 */
-const getLocalDateString = ( ) => {
+const getLocalDateString = () => {
   const today = new Date();
 
   const year = today.getFullYear();
@@ -591,6 +586,7 @@ function SpaceDetails() {
             src={workspace.image}
             alt={workspace.name}
             className="h-full w-full object-cover"
+            onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/workspace-hero.webp"; }}
           />
 
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/10" />
@@ -1426,3 +1422,4 @@ function SpaceDetails() {
 }
 
 export default SpaceDetails;
+

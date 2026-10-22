@@ -9,6 +9,7 @@ const {
   updateWorkspaceStatus,
   getSmartMatches,
 } = require("../controllers/workspaceController");
+const { createWorkspaceUploadSignature } = require("../controllers/workspaceUploadController");
 
 const { protect } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
@@ -16,35 +17,29 @@ const { optionalAuth } = require("../middleware/optionalAuthMiddleware");
 
 const router = express.Router();
 
-// =====================================================
-// PUBLIC ROUTES
-// =====================================================
-
+// Public browse/search routes.
 router.get("/", optionalAuth, getWorkspaces);
-
 router.post("/smart-match", optionalAuth, getSmartMatches);
 
-// =====================================================
-// SPACE OWNER ROUTES
-// =====================================================
-
-// Get owner's workspaces
+// Owner-only routes.
+router.post(
+  "/uploads/signature",
+  protect,
+  authorizeRoles("SPACE_OWNER"),
+  createWorkspaceUploadSignature
+);
 router.get(
   "/owner/my-spaces",
   protect,
   authorizeRoles("SPACE_OWNER"),
   getOwnerWorkspaces
 );
-
-// Activate / Deactivate workspace
 router.patch(
   "/:id/status",
   protect,
   authorizeRoles("SPACE_OWNER"),
   updateWorkspaceStatus
 );
-
-// Update workspace
 router.put(
   "/:id",
   protect,
@@ -52,15 +47,8 @@ router.put(
   updateWorkspace
 );
 
-// =====================================================
-// PUBLIC SINGLE WORKSPACE
-// =====================================================
-
+// Public single-workspace route must stay after named upload/owner routes.
 router.get("/:id", getWorkspaceById);
-
-// =====================================================
-// CREATE WORKSPACE
-// =====================================================
 
 router.post(
   "/",

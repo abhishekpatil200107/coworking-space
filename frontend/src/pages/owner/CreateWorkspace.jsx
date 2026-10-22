@@ -19,6 +19,7 @@ import {
 import toast from "react-hot-toast";
 
 import api from "../../services/api";
+import WorkspaceImageUploader from "../../components/workspace/WorkspaceImageUploader";
 
 const workspaceTypes = [
   {
@@ -100,6 +101,7 @@ function CreateWorkspace() {
   const [form, setForm] = useState(initialForm);
 
   const [amenities, setAmenities] = useState([]);
+  const [images, setImages] = useState([]);
 
   const [loading, setLoading] = useState(false);
 
@@ -203,7 +205,7 @@ function CreateWorkspace() {
 
         amenities,
 
-        images: [],
+        images,
 
         availability: form.availability,
       };
@@ -683,6 +685,8 @@ function CreateWorkspace() {
               )}
             </div>
           </section>
+
+          <WorkspaceImageUploader images={images} onChange={setImages} disabled={loading} />
 
           {/* =====================================
               AVAILABILITY

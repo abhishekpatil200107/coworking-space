@@ -63,15 +63,10 @@ const availabilityConfig = {
   },
 };
 
-const getWorkspaceImage = (images) => {
-  if (images && images.length > 0) {
-    return images[0];
-  }
+const getWorkspaceImage = (images) =>
+  images?.find((image) => typeof image === "string" && image.trim()) || "/images/workspace-hero.webp";
 
-  return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80";
-};
-
-function OwnerSpaces( ) {
+function OwnerSpaces() {
   const [workspaces, setWorkspaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -312,6 +307,7 @@ function OwnerSpaces( ) {
                           )}
                           alt={workspace.name}
                           className="h-full w-full object-cover"
+                          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/workspace-hero.webp"; }}
                         />
 
                         <div className="absolute left-4 top-4">

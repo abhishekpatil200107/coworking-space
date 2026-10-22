@@ -49,15 +49,10 @@ const availabilityLabels = {
   FULL: "Currently full",
 };
 
-const getWorkspaceImage = (images) => {
-  if (images && images.length > 0) {
-    return images[0];
-  }
+const getWorkspaceImage = (images) =>
+  images?.find((image) => typeof image === "string" && image.trim()) || "/images/workspace-hero.webp";
 
-  return "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80";
-};
-
-const transformWorkspace = (workspace ) => {
+const transformWorkspace = (workspace) => {
   const locationParts = [
     workspace.location?.city,
     workspace.location?.state,
@@ -117,24 +112,24 @@ function Spaces() {
   // SEARCH & FILTER STATES
   // =========================================
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get("search") || "");
 
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(() => new URLSearchParams(location.search).get("city") || "");
 
-  const [workspaceType, setWorkspaceType] = useState("");
+  const [workspaceType, setWorkspaceType] = useState(() => new URLSearchParams(location.search).get("workspaceType") || "");
 
-  const [minCapacity, setMinCapacity] = useState("");
+  const [minCapacity, setMinCapacity] = useState(() => new URLSearchParams(location.search).get("minCapacity") || "");
 
-  const [maxBudget, setMaxBudget] = useState("");
+  const [maxBudget, setMaxBudget] = useState(() => new URLSearchParams(location.search).get("maxPrice") || "");
 
-  const [minArea, setMinArea] = useState("");
+  const [minArea, setMinArea] = useState(() => new URLSearchParams(location.search).get("minArea") || "");
 
-  const [maxArea, setMaxArea] = useState("");
+  const [maxArea, setMaxArea] = useState(() => new URLSearchParams(location.search).get("maxArea") || "");
 
-  const [availability, setAvailability] = useState("");
+  const [availability, setAvailability] = useState(() => new URLSearchParams(location.search).get("availability") || "");
 
   const [selectedAmenities, setSelectedAmenities] =
-    useState([]);
+    useState(() => new URLSearchParams(location.search).get("amenities")?.split(",").filter(Boolean) || []);
 
   const [showFilters, setShowFilters] =
     useState(false);
@@ -925,6 +920,7 @@ function Spaces() {
                           src={workspace.image}
                           alt={workspace.name}
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/workspace-hero.webp"; }}
                         />
 
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-transparent" />

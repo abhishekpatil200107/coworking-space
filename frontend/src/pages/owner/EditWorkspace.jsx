@@ -11,10 +11,10 @@ import {
   CheckCircle2,
   Save,
   Loader2,
-  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import api from "../../services/api";
+import WorkspaceImageUploader from "../../components/workspace/WorkspaceImageUploader";
 
 const workspaceTypes = [
   {
@@ -187,47 +187,6 @@ function EditWorkspace() {
           : [...previous.amenities, amenity],
       };
     });
-  };
-
-  // =========================================
-  // IMAGE URL CHANGE
-  // =========================================
-
-  const handleImageChange = (index, value) => {
-    setForm((previous) => {
-      const images = [...previous.images];
-
-      images[index] = value;
-
-      return {
-        ...previous,
-        images,
-      };
-    });
-  };
-
-  // =========================================
-  // ADD IMAGE URL
-  // =========================================
-
-  const addImage = () => {
-    setForm((previous) => ({
-      ...previous,
-      images: [...previous.images, ""],
-    }));
-  };
-
-  // =========================================
-  // REMOVE IMAGE URL
-  // =========================================
-
-  const removeImage = (index) => {
-    setForm((previous) => ({
-      ...previous,
-      images: previous.images.filter(
-        (_, imageIndex) => imageIndex !== index
-      ),
-    }));
   };
 
   // =========================================
@@ -776,80 +735,11 @@ function EditWorkspace() {
             </div>
           </section>
 
-          {/* IMAGES */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-50">
-                  <ImageIcon className="h-5 w-5 text-pink-600" />
-                </div>
-
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    Workspace Images
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Add image URLs for your workspace.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={addImage}
-                className="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-              >
-                + Add Image
-              </button>
-            </div>
-
-            {form.images.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-                <ImageIcon className="mx-auto h-8 w-8 text-slate-400" />
-
-                <p className="mt-3 text-sm font-semibold text-slate-600">
-                  No images added
-                </p>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Add image URLs using the button above.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {form.images.map((image, index) => (
-                  <div
-                    key={index}
-                    className="flex gap-3"
-                  >
-                    <input
-                      type="url"
-                      value={image}
-                      onChange={(event) =>
-                        handleImageChange(
-                          index,
-                          event.target.value
-                        )
-                      }
-                      placeholder="https://example.com/workspace.jpg"
-                      className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        removeImage(index)
-                      }
-                      className="rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <WorkspaceImageUploader
+            images={form.images}
+            onChange={(images) => setForm((previous) => ({ ...previous, images }))}
+            disabled={saving}
+          />
 
           {/* AVAILABILITY */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">

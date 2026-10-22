@@ -1,6 +1,7 @@
 const Workspace = require("../models/Workspace");
 const calculateWorkspaceMatch = require("../utils/matchWorkspace");
 const { recordSearch } = require("../utils/searchAnalytics");
+const MAX_WORKSPACE_IMAGES = 8;
 
 // =========================================
 // CREATE WORKSPACE
@@ -21,6 +22,10 @@ const createWorkspace = async (req, res) => {
       images,
       availability,
     } = req.body;
+
+    if (images !== undefined && (!Array.isArray(images) || images.length > MAX_WORKSPACE_IMAGES)) {
+      return res.status(400).json({ message: `Workspace images must be a list of no more than ${MAX_WORKSPACE_IMAGES} photos.` });
+    }
 
     // -----------------------------------------
     // VALIDATION
@@ -385,6 +390,10 @@ const updateWorkspace = async (req, res) => {
       images,
       availability,
     } = req.body;
+
+    if (images !== undefined && (!Array.isArray(images) || images.length > MAX_WORKSPACE_IMAGES)) {
+      return res.status(400).json({ message: `Workspace images must be a list of no more than ${MAX_WORKSPACE_IMAGES} photos.` });
+    }
 
     // -----------------------------------------
     // FIND WORKSPACE

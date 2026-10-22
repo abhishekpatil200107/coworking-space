@@ -33,12 +33,12 @@ export default function ResetPassword() {
   };
 
   return (
-    <main className="flex min-h-[calc(100vh-72px)] items-center justify-center bg-slate-50 px-4 py-10">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+    <main className="flex min-h-[calc(100vh-72px)] items-center justify-center px-4 py-10">
+      <section className="w-full max-w-md glass-card rounded-3xl p-6 sm:p-8">
         <Link to="/login" replace className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600">
           <ArrowLeft size={16} /> Back to login
         </Link>
-        <div className="mt-7 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+        <div className="mt-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 shadow-sm">
           <KeyRound />
         </div>
         <h1 className="mt-5 text-2xl font-bold text-slate-900">Set a new password</h1>

@@ -1,15 +1,36 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  AlertCircle, ArrowRight, BarChart3, Building2, CalendarCheck,
-  CalendarClock, CheckCircle2, Clock, LoaderCircle,
-  MessageCircle, MessageSquare, Plus, RefreshCw, Users,
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  CalendarClock,
+  CheckCircle2,
+  Clock3,
+  LoaderCircle,
+  MessageCircle,
+  MessageSquare,
+  Plus,
+  RefreshCw,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-
+ 
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Dates not set";
-
+const statusTone = (status) => status === "PENDING" ? "bg-amber-50 text-amber-800" : status === "CONFIRMED" || status === "APPROVED" ? "bg-emerald-50 text-emerald-800" : status === "REJECTED" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600";
+ 
+const quickActions = [
+  { label: "Add workspace", to: "/owner/spaces/new", description: "Create a listing", icon: Plus, tone: "from-teal-500 to-emerald-600" },
+  { label: "Manage spaces", to: "/owner/spaces", description: "Edit listings and details", icon: Building2, tone: "from-blue-500 to-indigo-600" },
+  { label: "Booking requests", to: "/owner/bookings", description: "Review customer requests", icon: CalendarCheck, tone: "from-violet-500 to-purple-600" },
+  { label: "Availability", to: "/owner/availability", description: "Update hours and blocked dates", icon: CalendarClock, tone: "from-amber-500 to-orange-600" },
+  { label: "Inquiries", to: "/owner/inquiries", description: "Respond to questions", icon: MessageSquare, tone: "from-sky-500 to-blue-600" },
+  { label: "Meetings", to: "/owner/meetings", description: "Coordinate team expectations", icon: MessageCircle, tone: "from-rose-500 to-pink-600" },
+  { label: "Analytics", to: "/owner/analytics", description: "Review listing performance", icon: BarChart3, tone: "from-cyan-500 to-teal-600" },
+];
+ 
 function OwnerDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState(null);
@@ -17,103 +38,124 @@ function OwnerDashboard() {
   const [spaces, setSpaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [analyticsResponse, bookingsResponse, spacesResponse] = await Promise.all([
+  const [refreshKey, setRefreshKey] = useState(0);
+ 
+  useEffect(() => {
+    let active = true;
+    Promise.all([
         api.get("/analytics/owner"),
         api.get("/bookings/owner"),
         api.get("/workspaces/owner/my-spaces"),
-      ]);
-      setStats(analyticsResponse.data || {});
-      setBookings(bookingsResponse.data?.bookings || []);
-      setSpaces(spacesResponse.data?.workspaces || []);
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || "Unable to load owner dashboard data.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([api.get("/analytics/owner"), api.get("/bookings/owner"), api.get("/workspaces/owner/my-spaces")])
+      ])
       .then(([analyticsResponse, bookingsResponse, spacesResponse]) => {
         if (!active) return;
         setStats(analyticsResponse.data || {});
         setBookings(bookingsResponse.data?.bookings || []);
         setSpaces(spacesResponse.data?.workspaces || []);
+        setError("");
       })
       .catch((requestError) => {
         if (active) setError(requestError.response?.data?.message || "Unable to load owner dashboard data.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
-
-  const pendingBookings = bookings.filter((booking) => booking.status === "PENDING");
-  const cards = [
-    { label: "My workspaces", value: stats?.spaces ?? 0, icon: Building2, color: "blue" },
-    { label: "All booking requests", value: stats?.bookings ?? bookings.length, icon: CalendarCheck, color: "emerald" },
-    { label: "Pending bookings", value: stats?.pendingBookings ?? pendingBookings.length, icon: Clock, color: "amber" },
-    { label: "Confirmed bookings", value: stats?.confirmedBookings ?? 0, icon: CheckCircle2, color: "indigo" },
-  ];
-  const colorClasses = {
-    blue: "bg-blue-50 text-blue-600", emerald: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600", indigo: "bg-indigo-50 text-indigo-600",
+  }, [refreshKey]);
+ 
+  const refreshDashboard = () => {
+    if (loading) return;
+    setLoading(true);
+    setRefreshKey((current) => current + 1);
   };
-  const quickActions = [
-    { label: "Add workspace", to: "/owner/spaces/new", description: "Create and submit a workspace listing.", icon: Plus, color: "blue" },
-    { label: "Manage spaces", to: "/owner/spaces", description: "Edit your workspace listings and details.", icon: Building2, color: "indigo" },
-    { label: "Booking requests", to: "/owner/bookings", description: "Review and manage customer bookings.", icon: CalendarCheck, color: "emerald" },
-    { label: "Availability", to: "/owner/availability", description: "Update your schedule and blocked dates.", icon: CalendarClock, color: "amber" },
-    { label: "Inquiries", to: "/owner/inquiries", description: "Respond to questions from workspace users.", icon: MessageSquare, color: "blue" },
-    { label: "Meetings", to: "/owner/meetings", description: "Coordinate meeting and expectation requests.", icon: MessageCircle, color: "indigo" },
-    { label: "Analytics", to: "/owner/analytics", description: "Review workspace and booking performance.", icon: BarChart3, color: "emerald" },
+ 
+  const pendingBookings = bookings.filter((booking) => booking.status === "PENDING");
+  const metrics = [
+    { label: "Workspaces", value: stats ? (stats.spaces ?? 0) : "—", icon: Building2, tone: "from-blue-500 to-indigo-600" },
+    { label: "Booking requests", value: stats ? (stats.bookings ?? bookings.length) : "—", icon: CalendarCheck, tone: "from-violet-500 to-purple-600" },
+    { label: "Awaiting review", value: stats ? (stats.pendingBookings ?? pendingBookings.length) : "—", icon: Clock3, tone: "from-amber-500 to-orange-600" },
+    { label: "Confirmed", value: stats ? (stats.confirmedBookings ?? bookings.filter((booking) => booking.status === "CONFIRMED").length) : "—", icon: CheckCircle2, tone: "from-emerald-500 to-teal-600" },
   ];
-
+ 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-8 sm:px-6 lg:px-8">
-          <div><p className="text-sm font-semibold text-blue-600">Space Owner Dashboard</p><h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Welcome back, {user?.name || "Space Owner"}</h1><p className="mt-2 text-sm text-slate-500">Live data from your listings and booking requests.</p></div>
-          <button type="button" onClick={loadDashboard} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /><span className="hidden sm:inline">Refresh</span></button>
-        </div>
-      </section>
-
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {error && <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><AlertCircle size={18} className="mt-0.5 shrink-0" /><div className="flex-1">{error}</div><button type="button" onClick={loadDashboard} className="font-semibold underline">Retry</button></div>}
-        <section aria-label="Owner statistics" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map(({ label, value, icon: Icon, color }) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-slate-500">{label}</p><p className="mt-2 text-3xl font-bold text-slate-900">{loading ? <LoaderCircle size={24} className="animate-spin text-slate-400" /> : value}</p></div><div className={`flex h-11 w-11 items-center justify-center rounded-xl ${colorClasses[color]}`}><Icon size={21} /></div></div></article>)}
-        </section>
-
-        <section className="mt-8">
-          <div className="mb-5"><h2 className="text-xl font-bold text-slate-900">Quick actions</h2><p className="mt-1 text-sm text-slate-500">Open a management page to update your workspace operations.</p></div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {quickActions.map(({ label, to, description, icon: Icon, color }) => <Link key={to} to={to} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${colorClasses[color]}`}><Icon size={21} /></span><h3 className="mt-4 font-bold text-slate-900">{label}</h3><p className="mt-1 text-sm leading-5 text-slate-500">{description}</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-blue-600">Open <ArrowRight size={15} className="transition group-hover:translate-x-1" /></span></Link>)}
+    <div className="min-h-screen text-slate-900">
+      <header className="px-4 pt-5 sm:px-6 sm:pt-7 lg:px-10">
+        <div className="owner-hero relative isolate mx-auto flex max-w-7xl items-center justify-between gap-4 overflow-hidden rounded-[2rem] bg-[#0e2a2d] px-6 py-8 text-white sm:px-10 sm:py-11">
+          <img src="/images/workspace-lounge.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-35" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0e2a2d] via-[#0e2a2d]/90 to-[#0e2a2d]/30" />
+          <div className="min-w-0">
+            <span className="dark-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-teal-200"><Building2 size={13} /> Owner operations</span>
+            <h1 className="mt-4 truncate text-2xl font-extrabold tracking-tight sm:text-4xl">Welcome back, {user?.name || "Space owner"}.</h1>
+            <p className="mt-3 text-sm leading-6 text-white/75 sm:text-base">A clear view of your workspaces, bookings and requests.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/owner/spaces/new" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-teal-50"><Plus size={16} /> Add a workspace</Link>
+              <Link to="/owner/bookings" className="dark-glass inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15"><CalendarCheck size={16} /> Booking requests</Link>
+            </div>
           </div>
+          <button type="button" onClick={refreshDashboard} disabled={loading} aria-label="Refresh dashboard" className="dark-glass inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /><span className="hidden sm:inline">Refresh</span></button>
+        </div>
+      </header>
+ 
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+        {error && <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle size={18} className="mt-0.5 shrink-0" /><div className="flex-1">{error}</div><button type="button" onClick={refreshDashboard} className="font-semibold underline">Retry</button></div>}
+ 
+        {/* Metrics */}
+        <section aria-label="Owner statistics" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metrics.map(({ label, value, icon: Icon, tone }) => (
+            <div key={label} className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lg">
+              <span className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br ${tone} opacity-10 transition duration-500 group-hover:scale-150`} />
+              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-md`}><Icon size={20} /></span>
+              <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-slate-950">{loading ? <LoaderCircle size={24} className="animate-spin text-slate-300" /> : value}</p>
+              <p className="mt-1 text-sm font-medium text-slate-500">{label}</p>
+            </div>
+          ))}
         </section>
-
-        <div className="mt-8 grid gap-6 lg:grid-cols-3">
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5"><div><h2 className="font-bold text-slate-900">Recent booking requests</h2><p className="mt-1 text-xs text-slate-500">Most recent activity for your spaces</p></div><span className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">{pendingBookings.length} pending</span></div>
-            {loading ? <div className="flex min-h-48 items-center justify-center"><LoaderCircle className="animate-spin text-blue-600" /></div> : bookings.length === 0 ? <div className="px-6 py-12 text-center"><CalendarCheck className="mx-auto text-slate-300" size={30} /><p className="mt-3 font-semibold text-slate-800">No booking requests yet</p><p className="mt-1 text-sm text-slate-500">Requests will appear here when users book one of your spaces.</p></div> : <div className="divide-y divide-slate-100">{bookings.slice(0, 5).map((booking) => <div key={booking._id} className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{booking.user?.name || "Workspace user"} <span className="font-normal text-slate-500">· {booking.workspace?.name || "Workspace"}</span></p><p className="mt-1 text-xs text-slate-500">{dateLabel(booking.startDate)} – {dateLabel(booking.endDate)} · {booking.bookingType?.toLowerCase() || "booking"}</p></div><span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${booking.status === "PENDING" ? "bg-amber-50 text-amber-700" : booking.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700" : booking.status === "REJECTED" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>{booking.status}</span></div>)}</div>}
-            <div className="border-t border-slate-100 px-6 py-4"><Link to="/owner/bookings" className="text-sm font-semibold text-blue-600 hover:text-blue-700">Manage all booking requests <span aria-hidden="true">→</span></Link></div>
+ 
+        {/* Quick actions */}
+        <section className="mt-10" aria-label="Owner management">
+          <div className="flex items-end justify-between"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">Management</p><h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">Quick actions</h2></div></div>
+          <nav aria-label="Owner management" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+            {quickActions.map(({ label, to, description, icon: Icon, tone }) => (
+              <Link key={to} to={to} className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-md`}><Icon size={18} /></span>
+                <span className="mt-3 text-sm font-bold text-slate-900">{label}</span>
+                <span className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-500">{description}</span>
+              </Link>
+            ))}
+          </nav>
+        </section>
+ 
+        {/* Lists */}
+        <div className="mt-10 grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <section aria-labelledby="booking-requests-heading" className="min-w-0 rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+            <div className="flex items-end justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">Recent activity</p><h2 id="booking-requests-heading" className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">Booking requests</h2></div><Link to="/owner/bookings" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-900">View all <ArrowRight size={15} /></Link></div>
+            {loading ? <div className="flex min-h-40 items-center justify-center text-sm text-slate-500"><LoaderCircle size={20} className="mr-2 animate-spin text-blue-700" />Loading requests…</div> : bookings.length === 0 ? <div className="mt-5 rounded-2xl bg-slate-50 py-10 text-center"><CalendarCheck size={28} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-800">No booking requests yet</p><p className="mt-1 text-sm text-slate-500">New requests will appear here.</p></div> : <div className="mt-4 divide-y divide-slate-100">
+              {bookings.slice(0, 6).map((booking) => (
+                <div key={booking._id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-100 to-violet-100 text-sm font-bold text-blue-800">{booking.user?.name?.trim()?.charAt(0)?.toUpperCase() || "U"}</span>
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{booking.user?.name || "Workspace user"}<span className="font-normal text-slate-500"> · {booking.workspace?.name || "Workspace"}</span></p><p className="mt-0.5 text-xs text-slate-500">{dateLabel(booking.startDate)} – {dateLabel(booking.endDate)} · {booking.bookingType?.toLowerCase() || "booking"}</p></div>
+                  </div>
+                  <span className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusTone(booking.status)}`}>{booking.status}</span>
+                </div>
+              ))}
+            </div>}
+            <div className="mt-5 rounded-2xl bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900">Booking counts reflect your account data. This platform does not process payments or report collected revenue.</div>
           </section>
-
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-6 py-5"><h2 className="font-bold text-slate-900">My spaces</h2><p className="mt-1 text-xs text-slate-500">Current listing status from your account</p></div>
-            {loading ? <div className="flex min-h-48 items-center justify-center"><LoaderCircle className="animate-spin text-blue-600" /></div> : spaces.length === 0 ? <div className="px-6 py-10 text-center"><Building2 className="mx-auto text-slate-300" size={30} /><p className="mt-3 text-sm font-semibold text-slate-800">No spaces listed</p><Link to="/owner/spaces/new" className="mt-3 inline-flex text-sm font-semibold text-blue-600">Add your first workspace</Link></div> : <div className="divide-y divide-slate-100">{spaces.slice(0, 5).map((space) => <div key={space._id} className="flex items-center justify-between gap-3 px-6 py-4"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{space.name}</p><p className="mt-1 truncate text-xs text-slate-500">{space.location?.city}, {space.location?.state}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${space.verificationStatus === "APPROVED" && space.isActive ? "bg-emerald-50 text-emerald-700" : space.verificationStatus === "REJECTED" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{space.verificationStatus === "APPROVED" ? (space.isActive ? space.availability : "INACTIVE") : space.verificationStatus}</span></div>)}</div>}
-            <div className="border-t border-slate-100 px-6 py-4"><Link to="/owner/spaces" className="text-sm font-semibold text-blue-600 hover:text-blue-700">Manage spaces <span aria-hidden="true">→</span></Link></div>
+ 
+          <section aria-labelledby="my-spaces-heading" className="min-w-0 rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+            <div className="flex items-end justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">Listing status</p><h2 id="my-spaces-heading" className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">My workspaces</h2></div><Link to="/owner/spaces" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-900">Manage <ArrowRight size={15} /></Link></div>
+            {loading ? <div className="flex min-h-40 items-center justify-center text-sm text-slate-500"><LoaderCircle size={20} className="mr-2 animate-spin text-blue-700" />Loading listings…</div> : spaces.length === 0 ? <div className="mt-5 rounded-2xl bg-slate-50 py-10 text-center"><Building2 size={28} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-800">No spaces listed</p><Link to="/owner/spaces/new" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-blue-700">Add your first workspace <ArrowRight size={14} /></Link></div> : <div className="mt-4 space-y-2">
+              {spaces.slice(0, 6).map((space) => {
+                const status = space.verificationStatus === "APPROVED" ? (space.isActive ? (space.availability || "AVAILABLE") : "INACTIVE") : space.verificationStatus || "PENDING";
+                const image = space.images?.find((url) => typeof url === "string" && url.trim()) || "/images/workspace-lounge.webp";
+                return <Link key={space._id} to={`/owner/spaces/edit/${space._id}`} className="group flex items-center gap-3 rounded-2xl p-2 transition hover:bg-slate-50"><img src={image} alt="" aria-hidden="true" className="h-14 w-[4.5rem] shrink-0 rounded-xl object-cover ring-1 ring-slate-200" loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/workspace-lounge.webp"; }} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-blue-800">{space.name}</span><span className="mt-1 block truncate text-xs text-slate-500">{[space.location?.city, space.location?.state].filter(Boolean).join(", ") || "Location not set"}</span></span><span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusTone(status)}`}>{status}</span></Link>;
+              })}
+            </div>}
+            <Link to="/owner/spaces/new" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900"><Plus size={16} /> Add workspace</Link>
           </section>
         </div>
-
-        <section className="mt-6 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900"><div className="flex items-start gap-3"><Users size={18} className="mt-0.5 shrink-0 text-blue-600" /><p>Counts and recent activity above come from your account data. Payment collection is not part of this app, so no card reports collected revenue.</p></div></section>
       </main>
     </div>
   );
 }
-
+ 
 export default OwnerDashboard;
