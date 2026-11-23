@@ -44,10 +44,12 @@ A web-based coworking space discovery, matching, and booking platform for custom
 
 ## Project documentation
 - [Product requirements and KPI definitions](docs/PRD.md)
+- [Real-time monitoring and space management analysis](docs/REAL_TIME_MONITORING_ANALYSIS.md)
 - [Test plan and acceptance cases](docs/TEST_CASES.md)
 - [UI/UX wireframes and responsive prototype map](docs/UX_WIREFRAMES.md)
 - [Setup and deployment guide](docs/DEPLOYMENT.md)
 - [Netlify deployment references](docs/NETLIFY_REFERENCES.md)
+- [Requirements traceability matrix](docs/REQUIREMENTS_TRACEABILITY.md)
 
 ## Security note
 Never commit `.env` files or use sample/demo passwords. The downloadable starter project intentionally excludes local secrets; configure credentials only in ignored local files or deployment secret managers. Immediate session revocation when an account is disabled, production rate limiting, monitoring, and backup/restore operations should be explicitly configured before a public launch.

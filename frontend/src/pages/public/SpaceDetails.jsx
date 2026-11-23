@@ -288,6 +288,8 @@ function SpaceDetails() {
   };
 
   useEffect(() => {
+    let eventSource = null;
+
     const fetchAvailability = async () => {
       if (!workspace?.id) return;
       try {
@@ -301,8 +303,29 @@ function SpaceDetails() {
 
     if (!workspace?.id) return undefined;
     fetchAvailability();
+
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || "/api";
+      if (typeof window !== "undefined" && "EventSource" in window) {
+        eventSource = new EventSource(`${apiBase}/availability/${workspace.id}/events`);
+        eventSource.addEventListener("availability:update", () => {
+          fetchAvailability();
+        });
+        eventSource.onerror = () => {
+          eventSource?.close();
+        };
+      }
+    } catch {
+      // Fallback to polling
+    }
+
     const refreshTimer = window.setInterval(fetchAvailability, 30000);
-    return () => window.clearInterval(refreshTimer);
+    return () => {
+      window.clearInterval(refreshTimer);
+      if (eventSource) {
+        eventSource.close();
+      }
+    };
   }, [workspace?.id]);
 
   /*

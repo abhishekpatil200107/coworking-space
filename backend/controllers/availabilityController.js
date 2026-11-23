@@ -2,6 +2,7 @@ const mongoose = require("mongoose" );
 const AvailabilitySchedule = require("../models/AvailabilitySchedule");
 const Workspace = require("../models/Workspace");
 const Booking = require("../models/Booking");
+const { publishAvailabilityUpdate } = require("../utils/availabilityEvents");
 
 const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const defaultWeekly = DAYS.map((day) => ({ day, isOpen: true, openTime: "09:00", closeTime: "18:00" }));
@@ -77,6 +78,7 @@ const updateSchedule = async (req, res) => {
       { weekly: normalizedWeekly, blockedDates: normalizedBlockedDates, timezone: timezone || "Asia/Kolkata" },
       { new: true, upsert: true, runValidators: true }
     );
+    publishAvailabilityUpdate(workspace._id, "schedule-updated");
     res.status(200).json({ message: "Availability updated successfully.", schedule });
   } catch (error) {
     console.error("Update availability error:", error);

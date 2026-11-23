@@ -3,6 +3,7 @@ const Workspace = require("../models/Workspace");
 const AvailabilitySchedule = require("../models/AvailabilitySchedule");
 const createNotification = require("../utils/createNotification");
 const { markConverted } = require("../utils/searchAnalytics");
+const { publishAvailabilityUpdate } = require("../utils/availabilityEvents");
 
 const dayCodes = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -158,6 +159,7 @@ const createBooking = async (req, res) => {
       status: "PENDING",
     });
     await markConverted(req);
+    publishAvailabilityUpdate(workspaceId, "booking-created");
 
     // -----------------------------------------------
     // RETURN BOOKING
@@ -325,6 +327,7 @@ const cancelMyBooking = async (req, res) => {
       "Booking cancelled by the customer.";
 
     await booking.save();
+    publishAvailabilityUpdate(booking.workspace, "booking-cancelled");
 
     await createNotification({
       recipient: booking.owner,

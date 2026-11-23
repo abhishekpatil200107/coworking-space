@@ -8,7 +8,12 @@ cd ../frontend && npm run build && npm run lint
 ```
 
 ## Automated coverage
-`backend/utils/matchWorkspace.test.js` verifies empty preferences, complete matches, normalized city matching, proportional amenity scoring, partial capacity matching, and zero-price handling.
+The platform includes 16 automated unit tests across 5 test suites (`npm test` in `backend`):
+1. **`backend/utils/matchWorkspace.test.js`**: Verifies empty preferences, complete matches, normalized city matching, proportional amenity scoring, partial capacity matching, and zero-price handling.
+2. **`backend/utils/matchTeam.test.js`**: Verifies team similarity scoring, case-insensitive city match, workstyle tag overlap, and non-viable profile handling.
+3. **`backend/utils/availabilityEvents.test.js`**: Verifies non-identifying real-time SSE broadcast isolation, workspace-specific client subscription, and zero-leak cleanup.
+4. **`backend/utils/resetTokens.test.js`**: Verifies high-entropy 256-bit hex reset token generation and one-way deterministic SHA-256 hashing.
+5. **`backend/utils/searchAnalytics.test.js`**: Verifies visitor ID hashing (raw IDs never stored), malformed input defense, and 30-day analytics TTL retention.
 
 ## Manual acceptance cases
 
@@ -39,6 +44,7 @@ cd ../frontend && npm run build && npm run lint
 | TEAM-03 | Send and respond to a team connection request | Contact data remains private while pending; it appears only after acceptance; only the recipient may respond. |
 | KPI-01 | Search anonymously, then submit a booking from the same tab | One hashed browser session is tracked and marked converted; raw visitor UUID is not stored; session expires after 30 days. |
 | AVAIL-02 | Keep a public workspace detail page open while schedule or booking status changes | Public availability refreshes within 30 seconds; booking validation remains authoritative on the server. |
+| AVAIL-03 | Connect client to GET /api/availability/:id/events | Receives SSE stream connection (`text/event-stream`); receives `availability:update` event instantly when schedule or booking status changes. |
 | NOTIFY-01 | Leave email/SMS keys empty | In-app notification still works; no outbound delivery attempt is required. |
 | RESPONSIVE-01 | Use public search and dashboards at 320px, tablet, desktop widths | No horizontal page overflow; tables may scroll inside their panel. |
 | OWNER-01 | Open owner dashboard with empty or populated account | Metrics, recent bookings and workspace status come from the logged-in owner's records; no demo names or fixed metrics appear. |

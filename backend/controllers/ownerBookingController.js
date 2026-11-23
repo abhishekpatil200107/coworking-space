@@ -1,6 +1,7 @@
 const Booking = require("../models/Booking");
 const Workspace = require("../models/Workspace");
 const createNotification = require("../utils/createNotification");
+const { publishAvailabilityUpdate } = require("../utils/availabilityEvents");
 
 // ============================================================
 // GET OWNER BOOKING REQUESTS
@@ -90,6 +91,7 @@ const approveBooking = async (req, res) => {
       "Your booking request has been approved.";
 
     await booking.save();
+    publishAvailabilityUpdate(booking.workspace, "booking-confirmed");
 
     await createNotification({
       recipient: booking.user,
@@ -165,6 +167,7 @@ const rejectBooking = async (req, res) => {
     booking.responseNote = responseNote;
 
     await booking.save();
+    publishAvailabilityUpdate(booking.workspace, "booking-rejected");
 
     await createNotification({
       recipient: booking.user,
@@ -216,6 +219,7 @@ const completeBooking = async (req, res) => {
     booking.status = "COMPLETED";
     booking.responseNote = "Your completed stay was confirmed by the workspace owner.";
     await booking.save();
+    publishAvailabilityUpdate(booking.workspace, "booking-completed");
     await createNotification({
       recipient: booking.user,
       type: "BOOKING_COMPLETED",
